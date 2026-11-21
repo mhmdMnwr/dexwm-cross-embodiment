@@ -1,0 +1,65 @@
+# Cross-Embodiment World Model Configuration: Object Pushing (SAPIEN)
+# Values matching paper (arXiv:2511.01177v3, Sections III-C, III-D, IV-A) are marked [PAPER].
+# Simulation & model hyperparameters not printed in the PDF follow BoAi01/robopack [ROBOPACK]
+# or are explicit physical task parameters [TASK].
+
+task:
+  name: "object_push_box"
+  hands:
+    - "ability_hand"   # 6-DoF PSYONIC Ability Hand [PAPER]
+    - "xhand"          # 12-DoF Robot Era XHand [PAPER]
+  num_hand_particles: 50       # [PAPER] Section IV-A: 50 hand particles for Object Pushing
+  num_object_particles: 100    # [PAPER] Section IV-A: 100 object particles for Object Pushing
+  box_half_size: [0.06, 0.04, 0.025]  # [TASK] 12cm x 8cm x 5cm rigid box
+  box_density: 150.0                  # [TASK] kg/m^3 -> ~0.072 kg pushable box
+  box_static_friction: 0.4            # [TASK]
+  box_dynamic_friction: 0.3           # [TASK]
+  control_freq: 20                    # [TASK] 20 Hz control step (0.05 s/step)
+  sim_freq: 200                       # [TASK] 10 physics substeps per control step
+
+data_collection:
+  num_trajectories_per_hand: 100      # [PAPER] Section IV-A: 100 trajectories per task per robot
+  steps_per_trajectory: 40            # [TASK] 2.0 s trajectory @ 20 Hz
+  action_step_size: 0.015             # [TASK] meters per control step in x-y pushing plane
+  action_noise_std: 0.003             # [PAPER] Section III-D: straight-line trajectory + Gaussian noise
+  z_push_clearance: 0.008             # [TASK] fingertip clearance above tabletop
+
+graph:
+  r_inner: 0.04       # [PAPER] Section IV-A: 0.04 m for Object Pushing
+  r_outer: 0.04       # [PAPER] Section IV-A: 0.04 m for Object Pushing
+  max_num_neighbors: 64
+
+model:
+  type: "dpi_net"     # [PAPER] Section III-C: DPI-Net
+  hidden_size: 150    # [ROBOPACK] hidden_size_node/edge/effect = 150
+  n_layers: 3         # [ROBOPACK] MLP layers
+  prop_steps: 3       # [ROBOPACK] L message passing steps
+  has_rigid_motion: true     # [ROBOPACK] SE(3) rigid body head for rigid box + non-rigid residual
+  euler_angle_bound: 30.0    # [ROBOPACK] degrees max rotation per step
+  translation_bound: 0.05    # [ROBOPACK] meters max translation per step
+  non_rigid_scale: 0.02      # [TASK] residual non-rigid delta clamp (0 if rigid_only=true)
+  rigid_only: true           # [ROBOPACK] rigid SE(3) prediction for rigid box pushing
+
+training:
+  loss_type: "mse"           # [PAPER] Section III-C / IV-B: MSE in simulation (paired correspondence)
+  rollout_steps: 5           # [TASK] Multi-step autoregressive rollout length during training
+  batch_size: 16             # [ROBOPACK]
+  lr: 0.0005                 # [ROBOPACK] 5e-4
+  weight_decay: 1.0e-5
+  epochs: 80
+  val_split: 0.15
+  grad_clip: 1.0
+  seed: 42
+
+mpc:
+  num_samples: 500           # [PAPER] Section IV-A: 500 candidate action sequences
+  horizon: 4                 # [PAPER] Section IV-A: H = 4 steps
+  num_iters: 10              # [PAPER] Section IV-A: 10 optimization iterations
+  exec_steps: 2              # [PAPER] Section IV-A: execute first 2 steps before replanning
+  max_plan_cycles: 15        # [TASK] 15 cycles * 2 exec steps = 30 control steps max per episode
+  cost_weights:
+    cd: 1.0                  # [PAPER] Section III-D: J = L_CD + L_EMD (1:1)
+    emd: 1.0
+  mppi_gamma: 200.0          # [ROBOPACK] softmax inverse temperature for MPPI update
+  elite_frac: 0.1            # CEM / MPPI hybrid option
+  rollout_chunk_size: 500    # Set to 50 or 100 on 2GB MX350; 500 on Colab T4/L4/A100

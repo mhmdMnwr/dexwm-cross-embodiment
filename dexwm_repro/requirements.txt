@@ -1,0 +1,15 @@
+torch>=2.5.1
+torchvision>=0.20.1
+torch-geometric>=2.6.1
+mani-skill>=3.0.0b15
+sapien>=3.0.0b1
+pytorch-kinematics>=0.7.5
+trimesh>=4.4.0
+scipy>=1.11.0
+numpy>=1.24.0,<2.0.0
+h5py>=3.10.0
+pyyaml>=6.0.1
+imageio[ffmpeg]>=2.34.0
+matplotlib>=3.8.0
+tqdm>=4.66.0
+pytest>=8.0.0

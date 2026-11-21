@@ -1,0 +1,127 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="allegro_right_floating">
+  
+
+  <!-- Floating base virtual links/joints to allow 6-DOF root motion, modeled after Allegro floating URDF -->
+  <link name="root">
+    <inertial>
+      <mass value="0"/>
+      <inertia ixx="0.00" ixy="0.00" ixz="0.00" iyy="0.00" iyz="0.00" izz="0.00"/>
+    </inertial>
+  </link>
+  <link name="root_arm_1_link_1">
+    <inertial>
+      <mass value="0"/>
+      <inertia ixx="0.00" ixy="0.00" ixz="0.00" iyy="0.00" iyz="0.00" izz="0.00"/>
+    </inertial>
+  </link>
+  <link name="root_arm_1_link_2">
+    <inertial>
+      <mass value="0"/>
+      <inertia ixx="0.00" ixy="0.00" ixz="0.00" iyy="0.00" iyz="0.00" izz="0.00"/>
+    </inertial>
+  </link>
+  <link name="root_arm_1_link_3">
+    <inertial>
+      <mass value="0"/>
+      <inertia ixx="0.00" ixy="0.00" ixz="0.00" iyy="0.00" iyz="0.00" izz="0.00"/>
+    </inertial>
+  </link>
+  <link name="root_arm_1_link_4">
+    <inertial>
+      <mass value="0"/>
+      <inertia ixx="0.00" ixy="0.00" ixz="0.00" iyy="0.00" iyz="0.00" izz="0.00"/>
+    </inertial>
+  </link>
+  <link name="root_arm_1_link_5">
+    <inertial>
+      <mass value="0"/>
+      <inertia ixx="0.00" ixy="0.00" ixz="0.00" iyy="0.00" iyz="0.00" izz="0.00"/>
+    </inertial>
+  </link>
+  <joint name="root_x_axis_joint" type="prismatic">
+    <parent link="root"/>
+    <child link="root_arm_1_link_1"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="100" lower="-0.5" upper="0.5" velocity="0.50"/>
+    <dynamics damping="10.0" friction="10"/>
+  </joint>
+  <joint name="root_y_axis_joint" type="prismatic">
+    <parent link="root_arm_1_link_1"/>
+    <child link="root_arm_1_link_2"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="100" lower="-0.5" upper="0.5" velocity="0.50"/>
+    <dynamics damping="10.0" friction="10"/>
+  </joint>
+  <joint name="root_z_axis_joint" type="prismatic">
+    <parent link="root_arm_1_link_2"/>
+    <child link="root_arm_1_link_3"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="100" lower="-0.5" upper="0.5" velocity="0.50"/>
+    <dynamics damping="10.0" friction="10"/>
+  </joint>
+  <joint name="root_x_rot_joint" type="revolute">
+    <parent link="root_arm_1_link_3"/>
+    <child link="root_arm_1_link_4"/>
+    <axis xyz="1 0 0"/>
+    <limit effort="100" lower="-20" upper="20" velocity="0.50"/>
+    <dynamics damping="10.0" friction="10"/>
+  </joint>
+  <joint name="root_y_rot_joint" type="revolute">
+    <parent link="root_arm_1_link_4"/>
+    <child link="root_arm_1_link_5"/>
+    <axis xyz="0 1 0"/>
+    <limit effort="100" lower="-20" upper="20" velocity="0.50"/>
+    <dynamics damping="10.0" friction="10"/>
+  </joint>
+  <joint name="root_z_rot_joint" type="revolute">
+    <parent link="root_arm_1_link_5"/>
+    <child link="allegro_mount"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="100" lower="-20" upper="20" velocity="0.50"/>
+    <dynamics damping="10.0" friction="10"/>
+  </joint>
+  <link name="allegro_mount"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial></link>
+  <joint name="allegro_mount_joint" type="fixed"><origin xyz="0.010220 -0.007497 0.080376" rpy="-0.096667 -0.011223 0.118440"/><parent link="allegro_mount"/><child link="palm"/></joint>
+  <link name="palm"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/base_link.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/base_link.stl"/></geometry></collision></link>
+  <link name="ff_base"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_0.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_0.0.stl"/></geometry></collision></link>
+  <joint name="ffj0" type="revolute"><origin xyz="0.000000 0.043500 -0.001542" rpy="-0.087267 0.000000 0.000000"/><parent link="palm"/><child link="ff_base"/><axis xyz="0.000000 0.000000 1.000000"/><limit effort="10" lower="-0.4700" upper="0.4700" velocity="3"/></joint>
+  <link name="ff_proximal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_1.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_1.0.stl"/></geometry></collision></link>
+  <joint name="ffj1" type="revolute"><origin xyz="0.000000 0.000000 0.016400" rpy="0.000000 0.000000 0.000000"/><parent link="ff_base"/><child link="ff_proximal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1960" upper="1.6100" velocity="3"/></joint>
+  <link name="ff_medial"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_2.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_2.0.stl"/></geometry></collision></link>
+  <joint name="ffj2" type="revolute"><origin xyz="0.000000 0.000000 0.054000" rpy="0.000000 0.000000 0.000000"/><parent link="ff_proximal"/><child link="ff_medial"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1740" upper="1.7090" velocity="3"/></joint>
+  <link name="ff_distal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0.stl"/></geometry></collision></link>
+  <joint name="ffj3" type="revolute"><origin xyz="0.000000 0.000000 0.038400" rpy="0.000000 0.000000 0.000000"/><parent link="ff_medial"/><child link="ff_distal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.2270" upper="1.6180" velocity="3"/></joint>
+  <link name="ff_tip"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.026700" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0_tip.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.026700" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0_tip.stl"/></geometry></collision></link>
+  <joint name="ff_tip_fixed" type="fixed"><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><parent link="ff_distal"/><child link="ff_tip"/></joint>
+  <link name="mf_base"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_0.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_0.0.stl"/></geometry></collision></link>
+  <joint name="mfj0" type="revolute"><origin xyz="0.000000 0.000000 0.000700" rpy="0.000000 0.000000 0.000000"/><parent link="palm"/><child link="mf_base"/><axis xyz="0.000000 0.000000 1.000000"/><limit effort="10" lower="-0.4700" upper="0.4700" velocity="3"/></joint>
+  <link name="mf_proximal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_1.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_1.0.stl"/></geometry></collision></link>
+  <joint name="mfj1" type="revolute"><origin xyz="0.000000 0.000000 0.016400" rpy="0.000000 0.000000 0.000000"/><parent link="mf_base"/><child link="mf_proximal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1960" upper="1.6100" velocity="3"/></joint>
+  <link name="mf_medial"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_2.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_2.0.stl"/></geometry></collision></link>
+  <joint name="mfj2" type="revolute"><origin xyz="0.000000 0.000000 0.054000" rpy="0.000000 0.000000 0.000000"/><parent link="mf_proximal"/><child link="mf_medial"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1740" upper="1.7090" velocity="3"/></joint>
+  <link name="mf_distal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0.stl"/></geometry></collision></link>
+  <joint name="mfj3" type="revolute"><origin xyz="0.000000 0.000000 0.038400" rpy="0.000000 0.000000 0.000000"/><parent link="mf_medial"/><child link="mf_distal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.2270" upper="1.6180" velocity="3"/></joint>
+  <link name="mf_tip"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.026700" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0_tip.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.026700" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0_tip.stl"/></geometry></collision></link>
+  <joint name="mf_tip_fixed" type="fixed"><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><parent link="mf_distal"/><child link="mf_tip"/></joint>
+  <link name="rf_base"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_0.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_0.0.stl"/></geometry></collision></link>
+  <joint name="rfj0" type="revolute"><origin xyz="0.000000 -0.043500 -0.001542" rpy="0.087267 0.000000 0.000000"/><parent link="palm"/><child link="rf_base"/><axis xyz="0.000000 0.000000 1.000000"/><limit effort="10" lower="-0.4700" upper="0.4700" velocity="3"/></joint>
+  <link name="rf_proximal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_1.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_1.0.stl"/></geometry></collision></link>
+  <joint name="rfj1" type="revolute"><origin xyz="0.000000 0.000000 0.016400" rpy="0.000000 0.000000 0.000000"/><parent link="rf_base"/><child link="rf_proximal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1960" upper="1.6100" velocity="3"/></joint>
+  <link name="rf_medial"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_2.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_2.0.stl"/></geometry></collision></link>
+  <joint name="rfj2" type="revolute"><origin xyz="0.000000 0.000000 0.054000" rpy="0.000000 0.000000 0.000000"/><parent link="rf_proximal"/><child link="rf_medial"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1740" upper="1.7090" velocity="3"/></joint>
+  <link name="rf_distal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0.stl"/></geometry></collision></link>
+  <joint name="rfj3" type="revolute"><origin xyz="0.000000 0.000000 0.038400" rpy="0.000000 0.000000 0.000000"/><parent link="rf_medial"/><child link="rf_distal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.2270" upper="1.6180" velocity="3"/></joint>
+  <link name="rf_tip"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.026700" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0_tip.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.026700" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_3.0_tip.stl"/></geometry></collision></link>
+  <joint name="rf_tip_fixed" type="fixed"><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><parent link="rf_distal"/><child link="rf_tip"/></joint>
+  <link name="th_base"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_12.0_right.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_12.0_right.stl"/></geometry></collision></link>
+  <joint name="thj0" type="revolute"><origin xyz="-0.018200 0.019333 -0.045987" rpy="3.141593 -1.483529 1.570796"/><parent link="palm"/><child link="th_base"/><axis xyz="-1.000000 0.000000 0.000000"/><limit effort="10" lower="0.2630" upper="1.3960" velocity="3"/></joint>
+  <link name="th_proximal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_13.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_13.0.stl"/></geometry></collision></link>
+  <joint name="thj1" type="revolute"><origin xyz="-0.027000 0.005000 0.039900" rpy="0.000000 0.000000 0.000000"/><parent link="th_base"/><child link="th_proximal"/><axis xyz="0.000000 0.000000 1.000000"/><limit effort="10" lower="-0.1050" upper="1.1630" velocity="3"/></joint>
+  <link name="th_medial"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_14.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_14.0.stl"/></geometry></collision></link>
+  <joint name="thj2" type="revolute"><origin xyz="0.000000 0.000000 0.017700" rpy="0.000000 0.000000 0.000000"/><parent link="th_proximal"/><child link="th_medial"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1890" upper="1.6440" velocity="3"/></joint>
+  <link name="th_distal"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_15.0.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_15.0.stl"/></geometry></collision></link>
+  <joint name="thj3" type="revolute"><origin xyz="0.000000 0.000000 0.051400" rpy="0.000000 0.000000 0.000000"/><parent link="th_medial"/><child link="th_distal"/><axis xyz="0.000000 1.000000 0.000000"/><limit effort="10" lower="-0.1620" upper="1.7190" velocity="3"/></joint>
+  <link name="th_tip"><inertial><origin xyz="0 0 0" rpy="0 0 0"/><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial><visual><origin xyz="0.000000 0.000000 0.042300" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_15.0_tip.stl"/></geometry></visual><collision><origin xyz="0.000000 0.000000 0.042300" rpy="0.000000 0.000000 0.000000"/><geometry><mesh filename="meshes/link_15.0_tip.stl"/></geometry></collision></link>
+  <joint name="th_tip_fixed" type="fixed"><origin xyz="0.000000 0.000000 0.000000" rpy="0.000000 0.000000 0.000000"/><parent link="th_distal"/><child link="th_tip"/></joint>
+</robot>

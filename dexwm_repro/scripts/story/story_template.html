@@ -1,0 +1,1048 @@
+<title>DexWM Training Results</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A scroll-driven 3D presentation of a cross-embodiment world model: two robot hands, turned into points, one model that predicts and plans box pushes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&display=swap">
+<script>document.documentElement.classList.add("js");</script>
+<style>
+/* Layout: one fixed studio bench (WebGL) fills the screen behind the story. The cover sets the title
+   behind the floating hands; later chapters keep the copy in a left column (a bottom sheet on phones)
+   while the camera frames the hands to the right of it. */
+:root {
+  --studio-hi: #F5F7F9;
+  --studio: #E4E8EC;
+  --studio-lo: #C6CDD5;
+  --ink: #111A33;
+  --ink-2: #4A5368;
+  --ultra: #2F4BFF;   /* how the model sees the world: points and links */
+  --amber: #DE8F00;   /* what the model predicts */
+  --bone: #E6DFD0;    /* the real box */
+  --rule: rgba(17, 26, 51, 0.14);
+  --font: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --col: min(34rem, 38vw);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--studio); color: var(--ink); font: 400 18px/1.55 var(--font); font-optical-sizing: auto; }
+[hidden] { display: none !important; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--studio-hi); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ultra); outline-offset: 3px; border-radius: 4px; }
+
+.backdrop { position: fixed; inset: 0; z-index: -1; background: radial-gradient(125% 92% at 56% 20%, var(--studio-hi) 0%, var(--studio) 50%, var(--studio-lo) 100%); }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.1s ease; }
+#gl.ready { opacity: 1; }
+.tags { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.tag {
+  position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap;
+  transform: translate3d(var(--x, -999px), var(--y, -999px), 0) translate(-50%, -100%); opacity: var(--o, 0);
+}
+.tag b { color: var(--ultra); font-size: clamp(48px, 5.6vw, 92px); line-height: 0.86; font-weight: 800; font-variation-settings: "wdth" 75, "opsz" 96; }
+.tag span { font-size: 15px; line-height: 1.2; color: var(--ink); font-weight: 500; }
+.tag.small b { font-size: clamp(28px, 2.8vw, 42px); }
+.tag.lane span { font-size: 14px; font-weight: 600; color: var(--ink); background: rgba(245, 247, 249, 0.9); border-radius: 999px; padding: 4px 11px; }
+
+/* ---------- fixed chrome ---------- */
+.mast {
+  position: fixed; z-index: 6; top: max(18px, calc(env(safe-area-inset-top, 0px) + 12px)); left: max(24px, env(safe-area-inset-left, 0px));
+  font-size: 19px; line-height: 1; font-weight: 800; font-variation-settings: "wdth" 78, "opsz" 48; letter-spacing: 0.01em; text-decoration: none;
+}
+.nav {
+  position: fixed; z-index: 6; top: max(10px, calc(env(safe-area-inset-top, 0px) + 6px)); right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; margin: 0; padding: 0 4px; list-style: none; border-radius: 999px; background: rgba(245, 247, 249, 0.86);
+}
+.band { position: fixed; z-index: 5; top: 0; left: 0; width: var(--col); height: 64px; background: linear-gradient(var(--studio-hi) 72%, rgba(245, 247, 249, 0)); opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
+.in-story .band { opacity: 1; }
+.nav button {
+  appearance: none; border: 0; background: none; cursor: pointer; color: var(--ink-2); position: relative;
+  font: 500 13.5px/1 var(--font); padding: 10px 9px 12px;
+}
+.nav button::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--ultra); transform: scaleX(0); transform-origin: left center; transition: transform 0.35s ease; }
+.nav button:hover, .nav button[aria-current="step"] { color: var(--ink); }
+.nav button[aria-current="step"]::after { transform: scaleX(1); }
+.progress { display: none; }
+
+/* ---------- cover ---------- */
+.hero { min-height: 100svh; display: grid; grid-template-rows: 1fr auto; padding: 0 max(24px, env(safe-area-inset-right, 0px)) max(28px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px)); }
+.hero-title {
+  position: relative; z-index: 0; align-self: start; margin: max(78px, 9vh) 0 0; text-align: center; color: var(--ultra);
+  font-size: clamp(64px, 12.6vw, 228px); line-height: 0.8; letter-spacing: -0.035em; font-weight: 800;
+  font-variation-settings: "wdth" 75, "opsz" 96; text-wrap: balance;
+}
+.hero-title span { display: block; }
+.js .hero-title { animation: settle 1.7s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+@keyframes settle {
+  from { font-variation-settings: "wdth" 100, "opsz" 96; font-weight: 300; letter-spacing: 0.01em; }
+  to { font-variation-settings: "wdth" 75, "opsz" 96; font-weight: 800; letter-spacing: -0.035em; }
+}
+.hero-foot { position: relative; z-index: 4; display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: end; justify-content: space-between; }
+.hero-foot p { margin: 0; max-width: 33rem; color: var(--ink-2); font-size: 17px; }
+.hero-foot p strong { color: var(--ink); font-weight: 600; }
+.cue { text-align: right; font-size: 15px; }
+kbd { font: 600 12px/1 var(--font); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 5px; padding: 2px 6px; background: var(--studio-hi); }
+
+/* ---------- chapters ---------- */
+.chapter { position: relative; min-height: calc(var(--w, 1.7) * 100svh); padding: 0 max(24px, env(safe-area-inset-right, 0px)) 0 max(28px, env(safe-area-inset-left, 0px)); }
+.chapter::before { content: ""; position: absolute; z-index: 3; left: 0; top: 0; bottom: 0; width: var(--col); background: var(--studio-hi); box-shadow: 1px 0 0 var(--rule); }
+.copy { position: sticky; z-index: 4; top: clamp(64px, 10vh, 120px); width: calc(var(--col) - 56px); padding-block: 9vh 8vh; display: grid; gap: 18px; }
+.copy h2 { margin: 0; font-size: clamp(36px, 4vw, 60px); line-height: 0.98; letter-spacing: -0.02em; text-wrap: balance; font-weight: 760; font-variation-settings: "wdth" 80, "opsz" 72; }
+.copy p { margin: 0; color: var(--ink-2); }
+.copy p strong { color: var(--ink); font-weight: 600; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; color: var(--ink-2); margin: 0; padding: 0; list-style: none; }
+.key li { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.sw.amber { background: var(--amber); opacity: 0.8; }
+.sw.bone { background: var(--bone); box-shadow: inset 0 0 0 1px rgba(17, 26, 51, 0.25); }
+
+.live { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 16px; max-width: 26rem; }
+.live .k { color: var(--ink-2); }
+.live .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.live .cap { grid-column: 1 / -1; color: var(--ink-2); font-size: 14px; }
+
+.figure { margin: 0; display: grid; gap: 8px; }
+.figure svg { width: 100%; height: auto; display: block; overflow: visible; }
+.figure figcaption { font-size: 14px; color: var(--ink-2); }
+.chart text { font: 500 12px var(--font); fill: var(--ink-2); }
+.chart .gl { stroke: var(--rule); }
+.chart .val { fill: none; stroke: var(--ultra); stroke-width: 2.6; stroke-linejoin: round; }
+.chart .trn { fill: none; stroke: var(--ink-2); stroke-width: 1.3; stroke-dasharray: 4 4; opacity: 0.7; }
+.chart .base { stroke: var(--amber); stroke-width: 1.6; stroke-dasharray: 7 5; }
+.chart .lbl { fill: var(--ink); }
+.chart .ph-line { stroke: var(--ink); stroke-width: 1; opacity: 0.45; }
+.chart .ph-dot { fill: var(--ultra); stroke: var(--studio-hi); stroke-width: 2; }
+
+.facts { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.facts li { padding-left: 22px; position: relative; color: var(--ink-2); }
+.facts li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 9px; height: 9px; border-radius: 50%; background: var(--ultra); }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; padding-top: 6px; }
+.cta { display: inline-flex; align-items: center; padding: 14px 22px; border-radius: 999px; background: var(--ink); color: var(--studio-hi); text-decoration: none; font-weight: 600; font-size: 16px; }
+.cta:hover { background: var(--ultra); }
+.cta-row .alt { font-size: 15px; color: var(--ink-2); }
+
+footer { position: relative; z-index: 4; background: var(--studio-hi); box-shadow: 0 -1px 0 var(--rule); padding: 40px max(24px, env(safe-area-inset-right, 0px)) max(36px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px)); }
+footer p { margin: 0; max-width: 40rem; font-size: 14px; color: var(--ink-2); }
+.no-gl #gl { display: none; }
+.gl-note { display: none; }
+.no-gl .gl-note { display: block; }
+
+/* ---------- phones ---------- */
+@media (max-width: 820px) {
+  body { font-size: 16.5px; }
+  .nav, .band { display: none; }
+  .chapter::before { display: none; }
+  .progress { display: block; position: fixed; z-index: 7; left: 0; top: env(safe-area-inset-top, 0px); height: 3px; width: 100%; background: var(--ultra); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
+  .hero-title { font-size: clamp(54px, 17vw, 120px); margin-top: 13svh; }
+  .hero-foot p { font-size: 15.5px; }
+  .chapter { min-height: calc(var(--w, 1.7) * 150svh); display: flex; flex-direction: column; justify-content: flex-end; padding: 0; }
+  .copy {
+    position: sticky; top: auto; bottom: 0; width: 100%; gap: 12px;
+    padding: 26px max(20px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    background: linear-gradient(to bottom, rgba(232, 235, 239, 0) 0, rgba(232, 235, 239, 0.95) 26px, rgba(236, 239, 242, 0.98) 100%);
+  }
+  .copy h2 { font-size: clamp(30px, 8.6vw, 40px); }
+  .copy p, .facts li { font-size: 15px; line-height: 1.48; }
+  .live { font-size: 15px; padding-top: 10px; }
+  .figure svg { max-height: 150px; }
+  .tag b { font-size: 46px; }
+  .tag span { font-size: 13px; }
+}
+@media (max-width: 1180px) and (min-width: 821px) { .nav button { padding: 10px 6px 12px; font-size: 12.5px; } .nav button::after { left: 6px; right: 6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .js .hero-title { animation: none; }
+  #gl, .nav button::after { transition: none; }
+}
+</style>
+<!--BODY-->
+<div class="backdrop" aria-hidden="true"></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="tags" aria-hidden="true">
+  <div class="tag" id="tag-dof-a"><b>6</b><span>actuated joints</span></div>
+  <div class="tag" id="tag-dof-x"><b>12</b><span>actuated joints</span></div>
+  <div class="tag small" id="tag-pts-a"><b>50</b><span>points</span></div>
+  <div class="tag small" id="tag-pts-x"><b>50</b><span>points</span></div>
+  <div class="tag lane" id="tag-lane-a"><span>Ability Hand</span></div>
+  <div class="tag lane" id="tag-lane-x"><span>XHand</span></div>
+</div>
+<div class="band" aria-hidden="true"></div>
+<a class="mast" href="#hands">DexWM</a>
+<span class="progress" aria-hidden="true"></span>
+<nav aria-label="Chapters">
+  <ul class="nav">
+    <li><button type="button" data-go="0">Hands</button></li>
+    <li><button type="button" data-go="1">Joints</button></li>
+    <li><button type="button" data-go="2">Points</button></li>
+    <li><button type="button" data-go="3">Graph</button></li>
+    <li><button type="button" data-go="4">Training</button></li>
+    <li><button type="button" data-go="5">Prediction</button></li>
+    <li><button type="button" data-go="6">Planning</button></li>
+    <li><button type="button" data-go="7">Takeaways</button></li>
+  </ul>
+</nav>
+
+<main>
+  <section class="ch hero" id="hands" aria-labelledby="t-hands">
+    <h1 class="hero-title" id="t-hands"><span>Two hands,</span> <span>one world model</span></h1>
+    <div class="hero-foot">
+      <p>A small reproduction of <strong>Scaling Cross-Embodiment World Models for Dexterous Manipulation</strong> (arXiv 2511.01177). One network learns how a pushed box moves, and the same network works for a 6-joint and a 12-joint robot hand.</p>
+      <p class="cue">Scroll to begin, or press <kbd>→</kbd></p>
+      <p class="gl-note">This browser could not start 3D graphics, so the scenes are hidden. Every chapter still reads in order below.</p>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="joints" style="--w:1.7" aria-labelledby="t-joints">
+    <div class="copy">
+      <h2 id="t-joints">Two hands that move differently.</h2>
+      <p>The Ability Hand drives its fingers with 6 joints, the XHand with 12. A model that reads joint angles would have to learn each hand from scratch, and could not reuse what it learned on the other.</p>
+      <p>The glowing dots mark every joint the controller can move.</p>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="points" style="--w:2" aria-labelledby="t-points">
+    <div class="copy">
+      <h2 id="t-points">As points, they look alike.</h2>
+      <p>The paper's idea is to stop describing a hand by its joints. Each hand becomes <strong>50 points</strong> spread over its surface and the box becomes <strong>100 points</strong>.</p>
+      <p>The action is how far each hand point moves in the next 50 milliseconds. That means the same thing for any hand, so one model can learn from both.</p>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="graph" style="--w:1.8" aria-labelledby="t-graph">
+    <div class="copy">
+      <h2 id="t-graph">Touch becomes a graph.</h2>
+      <p>Points closer than 4 cm are linked. Information crosses the links three times, from the fingertips into the box. The network then answers with one rigid motion of the box: how far it shifts and how much it turns.</p>
+      <div class="live">
+        <span class="cap" id="g-pass">Linking points closer than 4 cm</span>
+        <span class="k">Ability Hand</span><span class="v" id="g-a">0 of 100</span>
+        <span class="k">XHand</span><span class="v" id="g-x">0 of 100</span>
+        <span class="cap">box points the push has reached</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="training" style="--w:2.1" aria-labelledby="t-training">
+    <div class="copy">
+      <h2 id="t-training">Trained on random pushes.</h2>
+      <p>The SAPIEN physics simulator recorded <strong>100 pushes of 25 steps</strong> for each hand, each with a random finger pose, side and direction. One model learned from both hands together: 80 epochs on a Colab T4 GPU.</p>
+<!--LOSS_CHART-->
+      <div class="live">
+        <span class="k">Epoch</span><span class="v" id="e-epoch">1 of 80</span>
+        <span class="k">Prediction error</span><span class="v" id="e-val"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="prediction" style="--w:2" aria-labelledby="t-prediction">
+    <div class="copy">
+      <h2 id="t-prediction">Reliable a few steps ahead.</h2>
+      <p>These pushes were never used in training. The model only sees how the hand moves and keeps building on its own guess. After 5 steps it is within about <strong>1 cm</strong>, three times closer than assuming the box stays still. Over 25 steps the error builds up.</p>
+      <ul class="key"><li><i class="sw amber"></i>the model's guess</li><li><i class="sw bone"></i>the real box</li></ul>
+      <div class="live">
+        <span class="cap" id="p-step">Step 0 of 25</span>
+        <span class="k">Ability Hand</span><span class="v" id="p-a">0.0 cm off</span>
+        <span class="k">XHand</span><span class="v" id="p-x">0.0 cm off</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="planning" style="--w:2.2" aria-labelledby="t-planning">
+    <div class="copy">
+      <h2 id="t-planning">It plans by imagining.</h2>
+      <p>Each cycle, the planner samples 300 hand motions, imagines each one with the model, refines the best over 5 rounds and keeps the motion that brings the box closest to the white outline. It runs 2 steps for real, checks where the box actually is, and plans again.</p>
+      <p>After 8 cycles the boxes were <strong>73%</strong> (Ability Hand) and <strong>78%</strong> (XHand) closer to their goals.</p>
+      <div class="live">
+        <span class="cap">Distance from box to goal</span>
+        <span class="k">Ability Hand</span><span class="v" id="m-a"></span>
+        <span class="k">XHand</span><span class="v" id="m-x"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch chapter" id="takeaways" style="--w:1.6" aria-labelledby="t-takeaways">
+    <div class="copy">
+      <h2 id="t-takeaways">What the demo shows.</h2>
+      <ul class="facts">
+        <li>One model handled two different hands, because both were described as points.</li>
+        <li>Its predictions hold a few steps ahead, which is enough when the planner checks reality every 2 steps.</li>
+        <li>Planning from imagination alone drifts: the Ability Hand's predicted box ended 5.7 cm from the real one.</li>
+        <li>It is a small test: 2 hands, 1 task, simulation only, and no hand the model has never seen.</li>
+      </ul>
+      <div class="cta-row">
+        <a class="cta" href="https://arxiv.org/abs/2511.01177" target="_blank" rel="noopener">Read the paper</a>
+        <!--VIEWER_LINK-->
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Every motion on this page is recorded data. Hand poses come from each hand's kinematics and the SAPIEN simulator, box motion comes from physics, and the amber boxes come from the trained model (epoch 54). The two hands are separate runs, shown side by side.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script type="application/json" id="story3d">__DATA__</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ss = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
+  const reduceMQ = matchMedia("(prefers-reduced-motion: reduce)");
+  const phoneMQ = matchMedia("(max-width: 820px)");
+  let reduce = reduceMQ.matches;
+
+  /* =========================================================================
+     Scroll conductor: native scroll is the source of truth. Chapter i sits
+     in the middle of the viewport at progress i; the render state is damped.
+     ========================================================================= */
+  const sections = $$(".ch");
+  const LAST = sections.length - 1;
+  let anchors = [], exact = 0, smooth = 0, active = -1;
+  const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  function measure() {
+    const max = maxScroll();
+    anchors = sections.map((el, i) => {
+      if (i === 0) return 0;
+      if (i === LAST) return max;
+      const top = el.getBoundingClientRect().top + scrollY;
+      return clamp(top + el.offsetHeight * 0.5 - innerHeight * 0.5, 0, max);
+    });
+    for (let i = 1; i < anchors.length; i++) anchors[i] = Math.max(anchors[i], anchors[i - 1] + 1);
+  }
+  function progressAt(y) {
+    y = clamp(y, 0, maxScroll());
+    for (let i = 0; i < anchors.length - 1; i++) {
+      if (y <= anchors[i + 1]) return i + clamp((y - anchors[i]) / Math.max(1, anchors[i + 1] - anchors[i]));
+    }
+    return LAST;
+  }
+  const read = () => { exact = progressAt(scrollY); };
+  function goTo(i) {
+    i = clamp(Math.round(i), 0, LAST);
+    scrollTo({ top: anchors[i], behavior: reduce ? "auto" : "smooth" });
+  }
+  const navBtns = $$(".nav button");
+  navBtns.forEach((b) => b.addEventListener("click", () => goTo(+b.dataset.go)));
+  addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.key === "ArrowRight") { e.preventDefault(); goTo(Math.round(exact) + 1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); goTo(Math.round(exact) - 1); }
+  });
+  function setActive(i) {
+    if (i === active) return;
+    active = i;
+    navBtns.forEach((b, k) => (k === i ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current")));
+  }
+  addEventListener("scroll", read, { passive: true });
+  measure(); read(); smooth = exact; setActive(Math.round(exact));
+  // ?p=3.4 opens the page at that story position (used for still frames)
+  const startP = new URLSearchParams(location.search).get("p");
+  if (startP !== null && isFinite(+startP)) {
+    const P0 = clamp(+startP, 0, LAST), i0 = Math.min(LAST - 1, Math.floor(P0));
+    scrollTo(0, anchors[i0] + (P0 - i0) * (anchors[i0 + 1] - anchors[i0])); read(); smooth = exact;
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); read(); });
+
+  const glOK = !!window.THREE && !!THREE.RoomEnvironment && !!THREE.RoundedBoxGeometry && (() => {
+    try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); }
+    catch (e) { return false; }
+  })();
+  if (!glOK) {
+    document.documentElement.classList.add("no-gl");
+    addEventListener("resize", () => { measure(); read(); });
+    const domLoop = () => { setActive(Math.round(exact)); requestAnimationFrame(domLoop); };
+    requestAnimationFrame(domLoop);
+    return;
+  }
+
+  /* =========================================================================
+     Data: link poses are [x, y, z, qx, qy, qz, qw] in the simulator frame
+     ========================================================================= */
+  const D = JSON.parse($("#story3d").textContent);
+  const HANDS = ["ability_hand", "xhand"];
+  // lane offsets per chapter: wide for the training montage, tighter for the prediction and planning runs
+  const LANES = [0.29, 0.29, 0.29, 0.29, 0.29, 0.19, 0.23, 0.23];
+  const laneOf = (hand, i) => (hand === "ability_hand" ? -1 : 1) * LANES[clamp(i, 0, LANES.length - 1)];
+  const HERO = { ability_hand: [-0.118, 0.0, 0.215, 14], xhand: [0.118, 0.0, 0.215, -14] }; // x, y, z, yaw (deg)
+  const BIN = (() => { const s = atob(D.mesh_b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; })();
+  const CANON = [];
+  for (let i = 0; i < D.canon.length; i += 3) CANON.push([D.canon[i] / 1e5, D.canon[i + 1] / 1e5, D.canon[i + 2] / 1e5]);
+  const HALF = D.half;
+
+  function seq(frames) {
+    const F = frames.length, single = typeof frames[0][0] === "number", L = single ? 1 : frames[0].length;
+    const a = new Float32Array(F * L * 7);
+    for (let f = 0; f < F; f++) for (let l = 0; l < L; l++) {
+      const p = single ? frames[f] : frames[f][l], o = (f * L + l) * 7;
+      a[o] = p[0] / 1e4; a[o + 1] = p[1] / 1e4; a[o + 2] = p[2] / 1e4;
+      let x = p[3], y = p[4], z = p[5], w = p[6];
+      const n = Math.hypot(x, y, z, w) || 1; x /= n; y /= n; z /= n; w /= n;
+      if (f > 0) { const q = o - L * 7; if (a[q + 3] * x + a[q + 4] * y + a[q + 5] * z + a[q + 6] * w < 0) { x = -x; y = -y; z = -z; w = -w; } }
+      a[o + 3] = x; a[o + 4] = y; a[o + 5] = z; a[o + 6] = w;
+    }
+    return { F, L, a };
+  }
+  function sample(s, u, out) {
+    u = clamp(u, 0, s.F - 1);
+    const i = Math.floor(u), j = Math.min(s.F - 1, i + 1), t = u - i, L = s.L, a = s.a;
+    for (let l = 0; l < L; l++) {
+      const o = l * 7, A = (i * L + l) * 7, B = (j * L + l) * 7;
+      out[o] = a[A] + (a[B] - a[A]) * t; out[o + 1] = a[A + 1] + (a[B + 1] - a[A + 1]) * t; out[o + 2] = a[A + 2] + (a[B + 2] - a[A + 2]) * t;
+      const x = a[A + 3] + (a[B + 3] - a[A + 3]) * t, y = a[A + 4] + (a[B + 4] - a[A + 4]) * t;
+      const z = a[A + 5] + (a[B + 5] - a[A + 5]) * t, w = a[A + 6] + (a[B + 6] - a[A + 6]) * t;
+      const n = Math.hypot(x, y, z, w) || 1;
+      out[o + 3] = x / n; out[o + 4] = y / n; out[o + 5] = z / n; out[o + 6] = w / n;
+    }
+    return out;
+  }
+  const tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+  const ZAXIS = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1);
+  function place(arr, L, px, py, pz, yawDeg) { // rotate a pose set about the vertical axis, then translate (in place)
+    const th = (yawDeg * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+    tq2.setFromAxisAngle(ZAXIS, th);
+    for (let l = 0; l < L; l++) {
+      const o = l * 7, x = arr[o], y = arr[o + 1];
+      arr[o] = c * x - s * y + px; arr[o + 1] = s * x + c * y + py; arr[o + 2] += pz;
+      tq.set(arr[o + 3], arr[o + 4], arr[o + 5], arr[o + 6]).premultiply(tq2);
+      arr[o + 3] = tq.x; arr[o + 4] = tq.y; arr[o + 5] = tq.z; arr[o + 6] = tq.w;
+    }
+    return arr;
+  }
+  // blend two pose sets rigidly: the base link travels (with a lift), the fingers interpolate relative to it
+  const bqA = new THREE.Quaternion(), bqB = new THREE.Quaternion(), bq = new THREE.Quaternion(), iA = new THREE.Quaternion(), iB = new THREE.Quaternion();
+  const bpA = new THREE.Vector3(), bpB = new THREE.Vector3(), bp = new THREE.Vector3();
+  const rqA = new THREE.Quaternion(), rqB = new THREE.Quaternion(), rpA = new THREE.Vector3(), rpB = new THREE.Vector3();
+  function blend(A, B, w, base, L, out, lift = 0) {
+    const ob = base * 7;
+    bpA.set(A[ob], A[ob + 1], A[ob + 2]); bpB.set(B[ob], B[ob + 1], B[ob + 2]);
+    bqA.set(A[ob + 3], A[ob + 4], A[ob + 5], A[ob + 6]); bqB.set(B[ob + 3], B[ob + 4], B[ob + 5], B[ob + 6]);
+    bp.lerpVectors(bpA, bpB, w); bp.z += lift * Math.sin(Math.PI * w);
+    bq.slerpQuaternions(bqA, bqB, w);
+    iA.copy(bqA).invert(); iB.copy(bqB).invert();
+    for (let l = 0; l < L; l++) {
+      const o = l * 7;
+      rpA.set(A[o] - bpA.x, A[o + 1] - bpA.y, A[o + 2] - bpA.z).applyQuaternion(iA);
+      rpB.set(B[o] - bpB.x, B[o + 1] - bpB.y, B[o + 2] - bpB.z).applyQuaternion(iB);
+      rqA.set(A[o + 3], A[o + 4], A[o + 5], A[o + 6]).premultiply(iA);
+      rqB.set(B[o + 3], B[o + 4], B[o + 5], B[o + 6]).premultiply(iB);
+      tv.lerpVectors(rpA, rpB, w).applyQuaternion(bq).add(bp);
+      tq.slerpQuaternions(rqA, rqB, w).premultiply(bq);
+      out[o] = tv.x; out[o + 1] = tv.y; out[o + 2] = tv.z;
+      out[o + 3] = tq.x; out[o + 4] = tq.y; out[o + 5] = tq.z; out[o + 6] = tq.w;
+    }
+    return out;
+  }
+  function xform(pose, o, p, out) { // apply pose[o..o+6] to the local point p
+    tq.set(pose[o + 3], pose[o + 4], pose[o + 5], pose[o + 6]);
+    tv.set(p[0], p[1], p[2]).applyQuaternion(tq);
+    out[0] = tv.x + pose[o]; out[1] = tv.y + pose[o + 1]; out[2] = tv.z + pose[o + 2];
+    return out;
+  }
+  const samePose = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.002 && Math.abs(a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]) > 0.9995;
+
+  /* =========================================================================
+     Renderer, light, studio bench
+     ========================================================================= */
+  THREE.ColorManagement.legacyMode = false; // hex colours are sRGB, as in CSS
+  const canvas = $("#gl");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true;
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.035).texture;
+  pmrem.dispose();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.02, 30);
+
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.1);
+  key.position.set(-0.85, 2.1, 1.25);
+  key.castShadow = true;
+  const shadowSize = phoneMQ.matches ? 1024 : 2048;
+  key.shadow.mapSize.set(shadowSize, shadowSize);
+  Object.assign(key.shadow.camera, { left: -1.0, right: 1.0, top: 1.0, bottom: -1.0, near: 0.2, far: 6 });
+  key.shadow.bias = -0.0003; key.shadow.normalBias = 0.012;
+  const rim = new THREE.DirectionalLight(0xd9e3ff, 0.9);
+  rim.position.set(1.6, 1.1, -1.9);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a93a3, 0.35);
+  scene.add(key, key.target, rim, hemi);
+
+  const sim = new THREE.Group(); // simulator frame: z is up
+  sim.rotation.x = -Math.PI / 2;
+  scene.add(sim);
+  const S = (x, y, z) => new THREE.Vector3(x, z, -y);
+
+  // optical breadboard: anodised plate, M6 holes on a 25 mm grid, engraved ruler along the front edge
+  const TABLE = { w: 1.5, d: 0.84, t: 0.025 };
+  function breadboardTextures() {
+    const W = 2048, H = Math.round((W * TABLE.d) / TABLE.w), px = W / TABLE.w;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    const b = document.createElement("canvas"); b.width = W; b.height = H;
+    const gb = b.getContext("2d");
+    g.fillStyle = "#30353c"; g.fillRect(0, 0, W, H);
+    for (let y = 0; y < H; y += 2) { g.fillStyle = `rgba(255,255,255,${(((y * 7919) % 97) / 97 * 0.02).toFixed(3)})`; g.fillRect(0, y, W, 1); }
+    gb.fillStyle = "#ffffff"; gb.fillRect(0, 0, W, H);
+    const pitch = 0.025 * px, r = 0.0033 * px;
+    for (let x = 0.025 * px; x < W - 0.02 * px; x += pitch) {
+      for (let y = 0.025 * px; y < H - 0.02 * px; y += pitch) {
+        const grd = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.2, x, y, r * 1.25);
+        grd.addColorStop(0, "#0d0f12"); grd.addColorStop(0.75, "#16191d"); grd.addColorStop(1, "rgba(80,86,95,0.55)");
+        g.fillStyle = grd; g.beginPath(); g.arc(x, y, r * 1.25, 0, Math.PI * 2); g.fill();
+        gb.fillStyle = "#000000"; gb.beginPath(); gb.arc(x, y, r, 0, Math.PI * 2); gb.fill();
+      }
+    }
+    g.strokeStyle = "rgba(170,178,190,0.45)"; g.lineWidth = 2;
+    g.strokeRect(0.008 * px, 0.008 * px, W - 0.016 * px, H - 0.016 * px);
+    g.fillStyle = "rgba(190,198,210,0.75)"; g.font = "600 15px system-ui, sans-serif"; g.textAlign = "center";
+    for (let mm = 0; mm <= 1500; mm += 10) {
+      const x = (mm / 1000) * px, long = mm % 100 === 0, mid = mm % 50 === 0, h = long ? 22 : mid ? 14 : 7;
+      g.fillRect(x - 1, H - 0.008 * px - h, 2, h);
+      if (long && mm > 0 && mm < 1500) g.fillText(String(mm), x, H - 0.008 * px - 28);
+    }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding;
+    const bump = new THREE.CanvasTexture(b);
+    [map, bump].forEach((t) => { t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); });
+    return { map, bump };
+  }
+  const bb = breadboardTextures();
+  const plateTop = new THREE.MeshStandardMaterial({ map: bb.map, bumpMap: bb.bump, bumpScale: 0.0012, roughness: 0.48, metalness: 0.55, envMapIntensity: 0.7 });
+  const plateSide = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.4, metalness: 0.6, envMapIntensity: 0.8 });
+  [plateTop, plateSide].forEach((m) => { m.transparent = false; });
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(TABLE.w, TABLE.d, TABLE.t), [plateSide, plateSide, plateSide, plateSide, plateTop, plateSide]);
+  plate.position.set(0, 0, -TABLE.t / 2);
+  plate.receiveShadow = true; plate.castShadow = true;
+  sim.add(plate);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.ShadowMaterial({ color: 0x1a2133, opacity: 0.2 }));
+  floor.position.z = -TABLE.t; floor.receiveShadow = true;
+  sim.add(floor);
+
+  /* =========================================================================
+     Materials. One scan plane clips the real objects while they turn into points.
+     ========================================================================= */
+  const scanPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 10);
+  const clip = { clippingPlanes: [scanPlane], clipShadows: true };
+  const MAT = {
+    graphite: new THREE.MeshPhysicalMaterial({ color: 0x2c3036, metalness: 0.12, roughness: 0.46, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 0.55, ...clip }),
+    pad: new THREE.MeshPhysicalMaterial({ color: 0x17191d, metalness: 0.0, roughness: 0.8, envMapIntensity: 0.5, ...clip }),
+    porcelain: new THREE.MeshPhysicalMaterial({ color: 0xf2f0eb, metalness: 0.0, roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.3, ...clip }),
+    dark: new THREE.MeshPhysicalMaterial({ color: 0x2b2f36, metalness: 0.2, roughness: 0.55, ...clip }),
+  };
+  const materialFor = (hand, name) => {
+    if (hand === "ability_hand") return /L2$/.test(name) ? MAT.pad : MAT.graphite;
+    return /_tip$|ee_link$/.test(name) ? MAT.dark : MAT.porcelain;
+  };
+
+  // crease-aware normals: smooth across gentle curves, sharp across machined edges
+  function linkGeometry(m) {
+    const q = new Uint16Array(BIN, m.ov, m.nv * 3);
+    const idx = m.u32 ? new Uint32Array(BIN, m.of, m.nf * 3) : new Uint16Array(BIN, m.of, m.nf * 3);
+    const nv = m.nv, nf = m.nf, P = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) { P[3 * i] = m.lo[0] + q[3 * i] * m.sc; P[3 * i + 1] = m.lo[1] + q[3 * i + 1] * m.sc; P[3 * i + 2] = m.lo[2] + q[3 * i + 2] * m.sc; }
+    const fn = new Float32Array(nf * 3), fu = new Float32Array(nf * 3);
+    for (let f = 0; f < nf; f++) {
+      const a = idx[3 * f] * 3, b = idx[3 * f + 1] * 3, c = idx[3 * f + 2] * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+      const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1e-12;
+      fn[3 * f] = nx; fn[3 * f + 1] = ny; fn[3 * f + 2] = nz;
+      fu[3 * f] = nx / l; fu[3 * f + 1] = ny / l; fu[3 * f + 2] = nz / l;
+    }
+    const start = new Uint32Array(nv + 1);
+    for (let k = 0; k < nf * 3; k++) start[idx[k] + 1]++;
+    for (let v = 0; v < nv; v++) start[v + 1] += start[v];
+    const cursor = start.slice(0, nv), list = new Uint32Array(nf * 3);
+    for (let k = 0; k < nf * 3; k++) list[cursor[idx[k]]++] = (k / 3) | 0;
+    const cos = Math.cos((40 * Math.PI) / 180);
+    const pos = new Float32Array(nf * 9), nor = new Float32Array(nf * 9);
+    for (let f = 0; f < nf; f++) for (let k = 0; k < 3; k++) {
+      const v = idx[3 * f + k], o = (3 * f + k) * 3;
+      pos[o] = P[3 * v]; pos[o + 1] = P[3 * v + 1]; pos[o + 2] = P[3 * v + 2];
+      let x = 0, y = 0, z = 0;
+      for (let s = start[v]; s < start[v + 1]; s++) {
+        const g = list[s];
+        if (fu[3 * f] * fu[3 * g] + fu[3 * f + 1] * fu[3 * g + 1] + fu[3 * f + 2] * fu[3 * g + 2] >= cos) { x += fn[3 * g]; y += fn[3 * g + 1]; z += fn[3 * g + 2]; }
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      nor[o] = x / l; nor[o + 1] = y / l; nor[o + 2] = z / l;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    geo.computeBoundingSphere();
+    return geo;
+  }
+
+  /* =========================================================================
+     Hands
+     ========================================================================= */
+  class Rig {
+    constructor(hand) {
+      const H = D.hands[hand];
+      this.hand = hand; this.L = H.links.length; this.base = H.links.indexOf(H.base);
+      this.meshes = H.links.map((name) => {
+        const m = H.mesh[name];
+        if (!m) return null;
+        const mesh = new THREE.Mesh(linkGeometry(m), materialFor(hand, name));
+        mesh.matrixAutoUpdate = false; mesh.castShadow = true; mesh.receiveShadow = true;
+        sim.add(mesh);
+        return mesh;
+      });
+      this.idle = seq(H.idle.links); this.count = seq(H.count.links);
+      this.train = H.train.map((t) => ({ links: seq(t.links), box: seq(t.box), contact: t.contact }));
+      this.fresh = { links: seq(H.fresh.links), box: seq(H.fresh.box), pred: seq(H.fresh.pred), gap: H.fresh.gap };
+      this.mpc = { links: seq(H.mpc.links), box: seq(H.mpc.box), pred: seq(H.mpc.pred), goal: seq([H.mpc.goal]) };
+      this.attach = H.attach.map((a) => [a[0], [a[1] / 1e5, a[2] / 1e5, a[3] / 1e5]]);
+      this.joints = H.joints;
+      const n7 = () => new Float32Array(this.L * 7);
+      this.pose = n7(); this.pA = n7(); this.pB = n7(); this.s1 = n7(); this.s2 = n7();
+      this.hero = HERO[hand];
+      this.box = new Float32Array(7); this.goal = new Float32Array(7);
+      this.pts = this.attach.map(() => [0, 0, 0]);
+      this.bpts = CANON.map(() => [0, 0, 0]);
+      this.predOpacity = 0; this.goalOpacity = 0; this.level = 0;
+    }
+    heroPose(s, u, out) { sample(s, u, out); const h = this.hero; return place(out, this.L, h[0], h[1], h[2] + intro.rise, h[3] + intro.spin); }
+    tablePose(s, u, out, i) { sample(s, u, out); return place(out, this.L, laneOf(this.hand, i), 0, 0, 0); }
+    apply() {
+      for (let l = 0; l < this.L; l++) {
+        const m = this.meshes[l];
+        if (!m) continue;
+        const o = l * 7;
+        tv2.set(this.pose[o], this.pose[o + 1], this.pose[o + 2]); tq2.set(this.pose[o + 3], this.pose[o + 4], this.pose[o + 5], this.pose[o + 6]);
+        m.matrix.compose(tv2, tq2, ONE);
+        m.matrixWorldNeedsUpdate = true;
+      }
+      for (let i = 0; i < this.attach.length; i++) xform(this.pose, this.attach[i][0] * 7, this.attach[i][1], this.pts[i]);
+    }
+  }
+  const intro = { rise: 0, spin: 0 };
+  const rigs = HANDS.map((h) => new Rig(h));
+  const [rigA, rigX] = rigs;
+
+  // boxes: the real box (clipped by the scan), the model's box (amber glass), the goal (engraved outline)
+  const boneMats = rigs.map(() => new THREE.MeshPhysicalMaterial({ color: 0xe6dfd0, roughness: 0.62, metalness: 0, clearcoat: 0.08, transparent: true, ...clip }));
+  const ghostMat = new THREE.MeshPhysicalMaterial({ color: 0xffb21f, emissive: 0xc06d00, emissiveIntensity: 0.35, roughness: 0.18, metalness: 0, transparent: true, opacity: 0.4, depthWrite: false });
+  const ghostEdgeMat = new THREE.LineBasicMaterial({ color: 0xe08a00, transparent: true, opacity: 0.95 });
+  const goalMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false });
+  const boxGeo = new THREE.RoundedBoxGeometry(2 * HALF[0], 2 * HALF[1], 2 * HALF[2], 3, 0.0035);
+  const ghostGeo = new THREE.BoxGeometry(2 * HALF[0], 2 * HALF[1], 2 * HALF[2]);
+  const ghostEdges = new THREE.EdgesGeometry(ghostGeo);
+  function goalGeometry() {
+    const w = 0.0024, hx = HALF[0], hy = HALF[1], pos = [], idx = [];
+    const bar = (x, y, sx, sy) => {
+      const o = pos.length / 3;
+      pos.push(x - sx / 2, y - sy / 2, 0, x + sx / 2, y - sy / 2, 0, x + sx / 2, y + sy / 2, 0, x - sx / 2, y + sy / 2, 0);
+      idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    };
+    bar(0, hy, 2 * hx + w, w); bar(0, -hy, 2 * hx + w, w); bar(hx, 0, w, 2 * hy - w); bar(-hx, 0, w, 2 * hy - w);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    return geo;
+  }
+  const goalGeo = goalGeometry();
+  rigs.forEach((r, i) => {
+    r.boxMesh = new THREE.Mesh(boxGeo, boneMats[i]); r.boxMesh.castShadow = r.boxMesh.receiveShadow = true; r.boxMesh.matrixAutoUpdate = false;
+    r.ghostMesh = new THREE.Mesh(ghostGeo, ghostMat); r.ghostMesh.matrixAutoUpdate = false; r.ghostMesh.renderOrder = 2;
+    r.ghostLine = new THREE.LineSegments(ghostEdges, ghostEdgeMat); r.ghostLine.matrixAutoUpdate = false; r.ghostLine.renderOrder = 3;
+    r.goalMesh = new THREE.Mesh(goalGeo, goalMat); r.goalMesh.matrixAutoUpdate = false;
+    sim.add(r.boxMesh, r.ghostMesh, r.ghostLine, r.goalMesh);
+  });
+  function setMatrix(obj, pose, zLift = 0) {
+    tv2.set(pose[0], pose[1], pose[2] + zLift); tq2.set(pose[3], pose[4], pose[5], pose[6]);
+    obj.matrix.compose(tv2, tq2, ONE); obj.matrixWorldNeedsUpdate = true;
+  }
+
+  /* =========================================================================
+     Points, joints, graph
+     ========================================================================= */
+  const ULTRA = new THREE.Color("#2F4BFF"), AMBER = new THREE.Color("#F5A300"), AMBER_DIM = new THREE.Color("#9A8F7C");
+  const sphere = new THREE.SphereGeometry(1, 14, 10);
+  const handPts = new THREE.InstancedMesh(sphere, new THREE.MeshBasicMaterial({ color: ULTRA, toneMapped: false }), 100);
+  const boxPts = new THREE.InstancedMesh(sphere, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 200);
+  for (let i = 0; i < 200; i++) boxPts.setColorAt(i, AMBER);
+  // joint dots are drawn through the shell, like an x-ray
+  const jointPts = new THREE.InstancedMesh(sphere, new THREE.MeshBasicMaterial({ color: ULTRA, toneMapped: false, transparent: true, opacity: 0, depthTest: false }), 18);
+  const jointHalo = new THREE.InstancedMesh(sphere, new THREE.MeshBasicMaterial({ color: ULTRA, toneMapped: false, transparent: true, opacity: 0, depthWrite: false, depthTest: false }), 18);
+  jointPts.renderOrder = 11; jointHalo.renderOrder = 10;
+  [handPts, boxPts, jointPts, jointHalo].forEach((m) => { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; sim.add(m); });
+  handPts.castShadow = true; boxPts.castShadow = true;
+  const M4 = new THREE.Matrix4(), IDQ = new THREE.Quaternion(), SC = new THREE.Vector3(), PV = new THREE.Vector3();
+  function setInst(mesh, i, p, s) { PV.set(p[0], p[1], p[2]); SC.set(s, s, s); M4.compose(PV, IDQ, SC); mesh.setMatrixAt(i, M4); }
+
+  // the contact graph at the first touch of each hand's first training push
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+  const edgeMat = new THREE.MeshBasicMaterial({ color: ULTRA, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  const crossMat = new THREE.MeshBasicMaterial({ color: 0xffa600, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  const pulseMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false });
+  const YUP = new THREE.Vector3(0, 1, 0);
+  function buildGraph(r) {
+    const t = r.train[0], pose = r.tablePose(t.links, t.contact, new Float32Array(r.L * 7), 3);
+    const bpose = sample(t.box, t.contact, new Float32Array(7)); bpose[0] += laneOf(r.hand, 3);
+    const nodes = CANON.map((c) => xform(bpose, 0, c, [0, 0, 0]));
+    r.attach.forEach((a) => nodes.push(xform(pose, a[0] * 7, a[1], [0, 0, 0])));
+    const edges = [], adj = nodes.map(() => []), R2 = 0.04 * 0.04;
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const dx = nodes[i][0] - nodes[j][0], dy = nodes[i][1] - nodes[j][1], dz = nodes[i][2] - nodes[j][2];
+      if (dx * dx + dy * dy + dz * dz < R2) { edges.push([i, j]); adj[i].push(j); adj[j].push(i); }
+    }
+    const hop = nodes.map((_, i) => (i >= 100 ? 0 : Infinity)), q = [];
+    for (let i = 100; i < nodes.length; i++) q.push(i);
+    for (let k = 0; k < q.length; k++) for (const j of adj[q[k]]) if (hop[j] === Infinity) { hop[j] = hop[q[k]] + 1; q.push(j); }
+    const frontier = [1, 2, 3].map((k) => {
+      const out = [];
+      edges.forEach(([i, j]) => { if (hop[i] === k - 1 && hop[j] === k) out.push([i, j]); else if (hop[j] === k - 1 && hop[i] === k) out.push([j, i]); });
+      return out;
+    });
+    const reached = [0, 1, 2, 3].map((k) => hop.slice(0, 100).filter((h) => h <= k).length);
+    return { nodes, edges, hop, frontier, reached, bpose };
+  }
+  const graphs = rigs.map(buildGraph);
+  function edgeMesh(list, nodes, mat, radius) {
+    const mesh = new THREE.InstancedMesh(cyl, mat, Math.max(1, list.length));
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), mid = new THREE.Vector3();
+    list.forEach(([i, j], k) => {
+      a.fromArray(nodes[i]); b.fromArray(nodes[j]);
+      d.subVectors(b, a); const len = d.length();
+      mid.addVectors(a, b).multiplyScalar(0.5);
+      tq.setFromUnitVectors(YUP, d.normalize());
+      M4.compose(mid, tq, SC.set(radius, len, radius));
+      mesh.setMatrixAt(k, M4);
+    });
+    mesh.count = list.length; mesh.frustumCulled = false; mesh.visible = false;
+    sim.add(mesh);
+    return mesh;
+  }
+  const graphMeshes = graphs.map((g) => {
+    const inner = g.edges.filter(([i, j]) => (i < 100) === (j < 100));
+    const cross = g.edges.filter(([i, j]) => (i < 100) !== (j < 100));
+    const pulses = new THREE.InstancedMesh(sphere, pulseMat, Math.max(1, ...g.frontier.map((f) => f.length)));
+    pulses.frustumCulled = false; pulses.visible = false; pulses.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sim.add(pulses);
+    return { inner: edgeMesh(inner, g.nodes, edgeMat, 0.00045), cross: edgeMesh(cross, g.nodes, crossMat, 0.0008), pulses };
+  });
+
+  // a faint sheet of light where the scan currently is
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: ULTRA, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  sheet.rotation.x = -Math.PI / 2; sheet.scale.set(TABLE.w, TABLE.d, 1); sheet.visible = false;
+  scene.add(sheet);
+
+  /* =========================================================================
+     Chapters as world state. Chapter i owns progress [i-0.5, i+0.5];
+     neighbouring chapters blend across a short seam around i +/- 0.5.
+     ========================================================================= */
+  const SEAM = 0.09;
+  const enter = (P, i) => ss(i - 0.5 - SEAM, i - 0.5 + SEAM, P);
+  const local = (P, i) => clamp((P - (i - 0.5 + SEAM)) / (1 - 2 * SEAM));
+  function chapterPair(P) {
+    for (let i = 1; i <= LAST; i++) { const w = enter(P, i); if (w > 0 && w < 1) return [i - 1, i, w]; }
+    return [clamp(Math.floor(P + 0.5), 0, LAST), clamp(Math.floor(P + 0.5), 0, LAST), 0];
+  }
+  // the training chapter is split between each hand's recorded pushes
+  function montage(r, t) {
+    const n = r.train.length, span = 1 / n;
+    const k = Math.min(n - 1, Math.floor(t / span)), u = clamp((t - k * span) / span);
+    const push = r.train[k], from = k === 0 ? push.contact : 0, playEnd = k === n - 1 ? 1 : 0.84;
+    return { push, u: ss(0, playEnd, u) * (push.links.F - 1 - from) + from, swap: k < n - 1 ? ss(0.84, 1, u) : 0, next: r.train[k + 1] };
+  }
+
+  function handPose(r, i, P, time, out) {
+    switch (i) {
+      case 0: return r.heroPose(r.idle, reduce ? 0 : (time * 11) % (r.idle.F - 1), out);
+      case 1: return r.heroPose(r.count, local(P, 1) * (r.count.F - 1), out);
+      case 2: {
+        const w = ss(0.62, 1, local(P, 2));
+        if (w <= 0) return r.heroPose(r.count, r.count.F - 1, out);
+        return blend(r.heroPose(r.count, r.count.F - 1, r.s1), r.tablePose(r.train[0].links, r.train[0].contact, r.s2, 3), w, r.base, r.L, out, 0.05);
+      }
+      case 3: return r.tablePose(r.train[0].links, r.train[0].contact, out, 3);
+      case 4: {
+        const m = montage(r, local(P, 4));
+        if (m.swap <= 0) return r.tablePose(m.push.links, m.u, out, 4);
+        return blend(r.tablePose(m.push.links, m.push.links.F - 1, r.s1, 4), r.tablePose(m.next.links, 0, r.s2, 4), m.swap, r.base, r.L, out, 0.08);
+      }
+      case 5: return r.tablePose(r.fresh.links, local(P, 5) * (r.fresh.links.F - 1), out, 5);
+      case 6: return r.tablePose(r.mpc.links, local(P, 6) * (r.mpc.links.F - 1), out, 6);
+      default: return r.tablePose(r.mpc.links, r.mpc.links.F - 1, out, 7);
+    }
+  }
+  function boxState(r, i, P, out) { // the real box of chapter i: pose (written to out) and opacity
+    const lane = (a) => { a[0] += laneOf(r.hand, i); return a; };
+    switch (i) {
+      case 0: case 1: case 2: case 3: return { o: 1, a: lane(sample(r.train[0].box, r.train[0].contact, out)) };
+      case 4: {
+        const m = montage(r, local(P, 4));
+        if (m.swap <= 0) return { o: 1, a: lane(sample(m.push.box, m.u, out)) };
+        return m.swap < 0.5 ? { o: 1 - 2 * m.swap, a: lane(sample(m.push.box, m.push.box.F - 1, out)) } : { o: 2 * m.swap - 1, a: lane(sample(m.next.box, 0, out)) };
+      }
+      case 5: return { o: 1, a: lane(sample(r.fresh.box, local(P, 5) * (r.fresh.box.F - 1), out)) };
+      case 6: return { o: 1, a: lane(sample(r.mpc.box, local(P, 6) * (r.mpc.box.F - 1), out)) };
+      default: return { o: 1, a: lane(sample(r.mpc.box, r.mpc.box.F - 1, out)) };
+    }
+  }
+  function predState(r, i, P, out) { // the model's box of chapter i, or null
+    const lane = (a) => { a[0] += laneOf(r.hand, i); return a; };
+    if (i === 5) return lane(sample(r.fresh.pred, local(P, 5) * (r.fresh.pred.F - 1), out));
+    if (i === 6) return lane(sample(r.mpc.pred, local(P, 6) * (r.mpc.pred.F - 1), out));
+    if (i >= 7) return lane(sample(r.mpc.pred, r.mpc.pred.F - 1, out));
+    return null;
+  }
+  // scan: mode +1 keeps the solid part above h (turning into points), -1 keeps it below h (turning back)
+  const SCAN_TOP = 0.37;
+  function scanState(P) {
+    if (P < 1.5 + SEAM) return { mode: 1, h: -10, k: 0 };
+    if (P < 2.5) {
+      const k = ss(0.04, 0.54, local(P, 2));
+      return { mode: 1, h: k >= 1 ? 10 : lerp(-0.004, SCAN_TOP, k), k };
+    }
+    if (P < 3.5 + SEAM) return { mode: 1, h: 10, k: 0 };
+    if (P < 4.5) {
+      const k = ss(0.0, 0.16, local(P, 4));
+      return { mode: -1, h: k >= 1 ? 10 : lerp(-0.004, 0.3, k), k };
+    }
+    return { mode: -1, h: 10, k: 0 };
+  }
+
+  /* =========================================================================
+     Camera: one key per chapter (simulator coordinates), blended between chapters
+     ========================================================================= */
+  const g0 = graphs[0].bpose;
+  const KEYS = [
+    { pos: [0, -1.0, 0.23], tgt: [0, 0, 0.2], fov: 30, ox: 0, oy: -0.1 },
+    { pos: [0.08, -1.02, 0.34], tgt: [0, 0, 0.2], fov: 30, ox: 0.19, oy: -0.03 },
+    { pos: [-0.2, -0.86, 0.5], tgt: [0, 0, 0.19], fov: 30, ox: 0.19, oy: 0 },
+    { pos: [g0[0] + 0.2, g0[1] - 0.44, 0.26], tgt: [g0[0] + 0.01, g0[1], 0.07], fov: 34, ox: 0.19, oy: 0 },
+    { pos: [-0.02, -1.62, 1.1], tgt: [-0.04, 0.0, 0.03], fov: 32, ox: 0.19, oy: 0.02 },
+    { pos: [0.16, -1.52, 0.96], tgt: [0.06, 0.03, 0.03], fov: 32, ox: 0.19, oy: 0.02 },
+    { pos: [-0.14, -1.02, 0.78], tgt: [0.02, 0.03, 0.03], fov: 32, ox: 0.19, oy: 0.02 },
+    { pos: [0.0, -1.55, 1.25], tgt: [0.02, 0.03, 0.0], fov: 30, ox: 0.19, oy: 0.04 },
+  ];
+  const camPos = new THREE.Vector3(), camTgt = new THREE.Vector3(), kp = new THREE.Vector3(), kt = new THREE.Vector3();
+  function keyAt(i, aspect, outPos, outTgt) {
+    const k = KEYS[i];
+    outTgt.copy(S(...k.tgt)); outPos.copy(S(...k.pos));
+    let fov = k.fov, ox = k.ox, oy = k.oy;
+    if (phoneMQ.matches || aspect < 1) {
+      outPos.sub(outTgt).multiplyScalar(aspect < 0.75 ? (i >= 4 ? 2.05 : 1.75) : 1.3).add(outTgt);
+      fov += 6; ox = 0; oy = i === 0 ? -0.06 : 0.17;
+    }
+    return { fov, ox, oy };
+  }
+  function cameraAt(P, W, H) {
+    const aspect = W / H, i = clamp(Math.floor(P), 0, LAST), j = Math.min(LAST, i + 1), t = ss(0.32, 0.68, P - i);
+    const a = keyAt(i, aspect, camPos, camTgt), b = keyAt(j, aspect, kp, kt);
+    camPos.lerp(kp, t); camTgt.lerp(kt, t);
+    camera.fov = lerp(a.fov, b.fov, t); camera.aspect = aspect;
+    camera.position.copy(camPos); camera.lookAt(camTgt);
+    const ox = lerp(a.ox, b.ox, t), oy = lerp(a.oy, b.oy, t);
+    camera.setViewOffset(W, H, -ox * W, oy * H, W, H);
+    camera.updateProjectionMatrix();
+  }
+
+  /* =========================================================================
+     DOM: anchored tags, live readouts, loss-chart playhead
+     ========================================================================= */
+  const tagEls = { dofA: $("#tag-dof-a"), dofX: $("#tag-dof-x"), ptsA: $("#tag-pts-a"), ptsX: $("#tag-pts-x"), laneA: $("#tag-lane-a"), laneX: $("#tag-lane-x") };
+  const proj = new THREE.Vector3();
+  function tag(el, simPoint, o, W, H) {
+    proj.copy(S(...simPoint)).project(camera);
+    el.style.setProperty("--x", ((proj.x * 0.5 + 0.5) * W).toFixed(1) + "px");
+    el.style.setProperty("--y", ((-proj.y * 0.5 + 0.5) * H).toFixed(1) + "px");
+    el.style.setProperty("--o", (proj.z < 1 ? o : 0).toFixed(3));
+  }
+  const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+  const HIST = D.numbers.history;
+  const chart = $("#loss-chart"), phLine = $("#ph-line"), phDot = $("#ph-dot");
+  const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  function playhead(t) {
+    const n = HIST.epoch.length, ep = Math.round(1 + t * (n - 1)), v = HIST.val[ep - 1];
+    if (chart && phLine && phDot) {
+      const l = +chart.dataset.l, r = +chart.dataset.r, top = +chart.dataset.t, bot = +chart.dataset.b;
+      const x = l + ((ep - 1) / (n - 1)) * (r - l), y = top + ((-3 - Math.log10(v)) / 3) * (bot - top);
+      phLine.setAttribute("x1", x.toFixed(1)); phLine.setAttribute("x2", x.toFixed(1));
+      phDot.setAttribute("cx", x.toFixed(1)); phDot.setAttribute("cy", y.toFixed(1));
+    }
+    const e = Math.floor(Math.log10(v)), m = v / 10 ** e;
+    setText($("#e-epoch"), `${ep} of ${n}`);
+    setText($("#e-val"), `${m.toFixed(1)} × 10⁻${String(-e).replace(/\d/g, (d) => SUP[d])} m²`);
+  }
+  const goalDist = (r) => Math.hypot(r.box[0] - r.goal[0], r.box[1] - r.goal[1]);
+
+  /* =========================================================================
+     Frame
+     ========================================================================= */
+  let W = innerWidth, H = innerHeight;
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phoneMQ.matches ? 1.4 : 1.75));
+    renderer.setSize(W, H, false);
+    measure(); read();
+  }
+  addEventListener("resize", resize);
+  if (phoneMQ.addEventListener) phoneMQ.addEventListener("change", resize);
+  if (reduceMQ.addEventListener) reduceMQ.addEventListener("change", () => { reduce = reduceMQ.matches; });
+  resize();
+  rigs.forEach((r) => { sample(r.mpc.goal, 0, r.goal); r.goal[0] += laneOf(r.hand, 6); setMatrix(r.goalMesh, r.goal, 0.0004); });
+
+  let time = 0, last = performance.now(), born = -1, raf = 0;
+  const tmpBox = new Float32Array(7), tmpBox2 = new Float32Array(7), tmpPred = new Float32Array(7), tmpPred2 = new Float32Array(7);
+  const PT = [0, 0, 0];
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!reduce) time += dt;
+    smooth = reduce ? exact : smooth + (exact - smooth) * (1 - Math.exp(-5.2 * dt));
+    if (Math.abs(smooth - exact) < 1e-4) smooth = exact;
+    const P = smooth;
+    setActive(clamp(Math.round(exact), 0, LAST));
+
+    // first-load moment: the hands swing up into place while the title settles
+    if (born < 0) born = startP !== null ? now - 1e6 : now;
+    const k = reduce ? 1 : ss(0, 1, (now - born) / 1700);
+    intro.rise = -0.06 * (1 - k); intro.spin = -26 * (1 - k);
+
+    const [ci, cj, w] = chapterPair(P);
+    // the bench rises into the studio as the hands turn into points
+    const bench = ss(1.42, 1.9, P);
+    plate.visible = bench > 0.005; plate.position.z = -TABLE.t / 2 - 0.08 * (1 - bench);
+    [plateTop, plateSide].forEach((m) => { m.transparent = bench < 0.999; m.opacity = bench; });
+    const sc = scanState(P);
+    scanPlane.normal.set(0, sc.mode, 0); scanPlane.constant = -sc.mode * sc.h;
+    const vis = (z) => (sc.mode > 0 ? ss(0, 0.014, sc.h - z) : ss(0, 0.014, z - sc.h));
+    const gl = local(P, 3), level = gl < 0.24 ? 0 : Math.min(3, 1 + Math.floor((gl - 0.24) / 0.22));
+    const inGraph = ci === 3 || cj === 3;
+
+    rigs.forEach((r, ri) => {
+      // hand
+      handPose(r, ci, P, time, r.pA);
+      if (cj !== ci) { handPose(r, cj, P, time, r.pB); blend(r.pA, r.pB, w, r.base, r.L, r.pose, 0.06); }
+      else r.pose.set(r.pA);
+      r.apply();
+
+      // real box: cross-fades when the next chapter starts from a different box
+      let st = boxState(r, ci, P, tmpBox);
+      if (cj !== ci) {
+        const st2 = boxState(r, cj, P, tmpBox2);
+        st = samePose(st.a, st2.a) ? { o: lerp(st.o, st2.o, w), a: st2.a } : (w < 0.5 ? { o: st.o * (1 - 2 * w), a: st.a } : { o: st2.o * (2 * w - 1), a: st2.a });
+      }
+      r.box.set(st.a);
+      setMatrix(r.boxMesh, r.box);
+      st.o *= bench;
+      boneMats[ri].opacity = st.o; r.boxMesh.visible = st.o > 0.02;
+
+      // the model's box
+      let pr = predState(r, ci, P, tmpPred), po = pr ? 1 : 0;
+      if (cj !== ci) {
+        const pr2 = predState(r, cj, P, tmpPred2);
+        if (pr && pr2) { if (!samePose(pr, pr2)) { po = Math.abs(1 - 2 * w); if (w >= 0.5) pr = pr2; } }
+        else if (pr2) { pr = pr2; po = ss(0.5, 1, w); }
+        else if (pr) po = 1 - ss(0, 0.5, w);
+      }
+      if (pr) { setMatrix(r.ghostMesh, pr); setMatrix(r.ghostLine, pr); }
+      r.ghostMesh.visible = r.ghostLine.visible = !!pr && po > 0.02;
+      r.predOpacity = pr ? po : 0;
+
+      // points, revealed by the scan (hand: 50, box: 100)
+      r.pts.forEach((p, i) => setInst(handPts, ri * 50 + i, p, 0.0034 * vis(p[2])));
+      const g = graphs[ri];
+      for (let i = 0; i < 100; i++) {
+        const p = xform(r.box, 0, CANON[i], r.bpts[i]);
+        setInst(boxPts, ri * 100 + i, p, 0.0027 * vis(p[2]) * st.o);
+        boxPts.setColorAt(ri * 100 + i, inGraph && g.hop[i] > level ? AMBER_DIM : AMBER);
+      }
+
+      // joints the controller can move (chapter 1)
+      const jo = enter(P, 1) * (1 - enter(P, 2));
+      r.joints.forEach((li, n) => {
+        const o = li * 7, idx = ri === 0 ? n : 6 + n;
+        PT[0] = r.pose[o]; PT[1] = r.pose[o + 1]; PT[2] = r.pose[o + 2];
+        const pulse = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(time * 3 + n * 0.7);
+        setInst(jointPts, idx, PT, jo > 0.01 ? 0.0042 : 0);
+        setInst(jointHalo, idx, PT, jo > 0.01 ? 0.008 + 0.004 * pulse : 0);
+      });
+
+      // contact graph and message passing (chapter 3)
+      const go = enter(P, 3) * (1 - enter(P, 4));
+      const gm = graphMeshes[ri];
+      gm.inner.visible = gm.cross.visible = go > 0.01;
+      gm.pulses.visible = go > 0.01 && level > 0;
+      if (gm.pulses.visible) {
+        const fr = g.frontier[level - 1], ph = clamp((gl - 0.24 - 0.22 * (level - 1)) / 0.22), s = ss(0, 0.15, ph) * (1 - ss(0.85, 1, ph));
+        fr.forEach(([a, b], n) => {
+          const A = g.nodes[a], B = g.nodes[b];
+          PT[0] = lerp(A[0], B[0], ph); PT[1] = lerp(A[1], B[1], ph); PT[2] = lerp(A[2], B[2], ph);
+          setInst(gm.pulses, n, PT, 0.0016 * s);
+        });
+        gm.pulses.count = fr.length; gm.pulses.instanceMatrix.needsUpdate = true;
+      }
+      r.level = level;
+
+      // goal outline (planning onward)
+      r.goalOpacity = enter(P, 6);
+      r.goalMesh.visible = r.goalOpacity > 0.01;
+    });
+    handPts.instanceMatrix.needsUpdate = true;
+    boxPts.instanceMatrix.needsUpdate = true;
+    if (boxPts.instanceColor) boxPts.instanceColor.needsUpdate = true;
+    jointPts.instanceMatrix.needsUpdate = true; jointHalo.instanceMatrix.needsUpdate = true;
+    const jo = enter(P, 1) * (1 - enter(P, 2));
+    jointPts.material.opacity = jo; jointHalo.material.opacity = 0.22 * jo;
+    const go = enter(P, 3) * (1 - enter(P, 4)), grow = ss(0, 0.2, gl);
+    edgeMat.opacity = 0.42 * go * grow; crossMat.opacity = 0.95 * go * grow; pulseMat.opacity = go;
+    ghostMat.opacity = 0.42 * rigA.predOpacity; ghostEdgeMat.opacity = 0.95 * rigA.predOpacity;
+    goalMat.opacity = 0.92 * rigA.goalOpacity;
+
+    // the scan sheet
+    sheet.visible = sc.k > 0 && sc.k < 1;
+    if (sheet.visible) { sheet.position.set(0, sc.h, 0); sheet.material.opacity = 0.035 * Math.sin(Math.PI * sc.k); }
+
+    cameraAt(P, W, H);
+
+    // anchored tags
+    const top = (r) => [r.hero[0], r.hero[1], r.hero[2] + 0.165];
+    const t1 = enter(P, 1) * (1 - enter(P, 2));
+    tag(tagEls.dofA, top(rigA), t1, W, H); tag(tagEls.dofX, top(rigX), t1, W, H);
+    const l2 = local(P, 2), t2 = enter(P, 2) * ss(0.4, 0.52, l2) * (1 - ss(0.6, 0.68, l2));
+    tag(tagEls.ptsA, top(rigA), t2, W, H); tag(tagEls.ptsX, top(rigX), t2, W, H);
+    const t4 = enter(P, 4);
+    const above = (r) => [r.pose[r.base * 7], r.pose[r.base * 7 + 1], r.pose[r.base * 7 + 2] + 0.15];
+    tag(tagEls.laneA, above(rigA), t4, W, H); tag(tagEls.laneX, above(rigX), t4, W, H);
+    document.documentElement.classList.toggle("in-story", exact > 0.55);
+
+    // live readouts
+    if (inGraph) {
+      setText($("#g-pass"), level === 0 ? "Linking points closer than 4 cm" : `Message pass ${level} of 3`);
+      setText($("#g-a"), `${graphs[0].reached[level]} of 100`); setText($("#g-x"), `${graphs[1].reached[level]} of 100`);
+    }
+    if (ci === 4 || cj === 4) playhead(local(P, 4));
+    if (ci === 4 || ci === 5 || cj === 5) {
+      const s = Math.round(local(P, 5) * 25);
+      setText($("#p-step"), `Step ${s} of 25`);
+      setText($("#p-a"), `${rigA.fresh.gap[s].toFixed(1)} cm off`); setText($("#p-x"), `${rigX.fresh.gap[s].toFixed(1)} cm off`);
+    }
+    if (ci >= 6 || cj === 6) { setText($("#m-a"), `${(100 * goalDist(rigA)).toFixed(1)} cm`); setText($("#m-x"), `${(100 * goalDist(rigX)).toFixed(1)} cm`); }
+    document.documentElement.style.setProperty("--p", clamp(scrollY / maxScroll()).toFixed(4));
+
+    renderer.render(scene, camera);
+    if (!canvas.classList.contains("ready")) canvas.classList.add("ready");
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  });
+  playhead(0);
+  setText($("#m-a"), `${(100 * Math.hypot(rigA.mpc.box.a[0] + laneOf(rigA.hand, 6) - rigA.goal[0], rigA.mpc.box.a[1] - rigA.goal[1])).toFixed(1)} cm`);
+  setText($("#m-x"), `${(100 * Math.hypot(rigX.mpc.box.a[0] + laneOf(rigX.hand, 6) - rigX.goal[0], rigX.mpc.box.a[1] - rigX.goal[1])).toFixed(1)} cm`);
+  raf = requestAnimationFrame(frame);
+})();
+</script>

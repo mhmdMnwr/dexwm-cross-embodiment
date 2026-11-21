@@ -1,0 +1,42 @@
+Unknown attribute "name" in /robot[@name='ability_right_floating']/link[@name='pinky_L2']/visual[1]
+Unknown attribute "path" in /robot[@name='ability_right_floating']
+Unknown tag "mujoco" in /robot[@name='xhand_right_rotY180']
+[ability_hand] start: model-believed cost 0.182, real cost 0.182
+[ability_hand] cycle 01 | model-believed cost 0.165 | real cost 0.182 | model-vs-real box offset 0.8 cm
+[ability_hand] cycle 02 | model-believed cost 0.132 | real cost 0.182 | model-vs-real box offset 2.3 cm
+[ability_hand] cycle 03 | model-believed cost 0.134 | real cost 0.181 | model-vs-real box offset 2.4 cm
+[ability_hand] cycle 04 | model-believed cost 0.123 | real cost 0.113 | model-vs-real box offset 4.5 cm
+[ability_hand] cycle 05 | model-believed cost 0.086 | real cost 0.113 | model-vs-real box offset 5.9 cm
+[ability_hand] cycle 06 | model-believed cost 0.057 | real cost 0.115 | model-vs-real box offset 5.7 cm
+[ability_hand] cycle 07 | model-believed cost 0.046 | real cost 0.115 | model-vs-real box offset 5.6 cm
+[ability_hand] cycle 08 | model-believed cost 0.038 | real cost 0.115 | model-vs-real box offset 5.7 cm
+[xhand] start: model-believed cost 0.182, real cost 0.182
+[xhand] cycle 01 | model-believed cost 0.123 | real cost 0.133 | model-vs-real box offset 0.6 cm
+[xhand] cycle 02 | model-believed cost 0.102 | real cost 0.107 | model-vs-real box offset 1.0 cm
+[xhand] cycle 03 | model-believed cost 0.084 | real cost 0.093 | model-vs-real box offset 1.2 cm
+[xhand] cycle 04 | model-believed cost 0.069 | real cost 0.088 | model-vs-real box offset 1.4 cm
+[xhand] cycle 05 | model-believed cost 0.066 | real cost 0.077 | model-vs-real box offset 1.5 cm
+[xhand] cycle 06 | model-believed cost 0.055 | real cost 0.066 | model-vs-real box offset 1.6 cm
+[xhand] cycle 07 | model-believed cost 0.047 | real cost 0.065 | model-vs-real box offset 1.4 cm
+[xhand] cycle 08 | model-believed cost 0.044 | real cost 0.065 | model-vs-real box offset 1.4 cm
+[ability_hand] start: model-believed cost 0.179, real cost 0.179
+[ability_hand] cycle 01 | model-believed cost 0.153 | real cost 0.176 | model-vs-real box offset 1.0 cm
+[ability_hand] cycle 02 | model-believed cost 0.132 | real cost 0.156 | model-vs-real box offset 1.2 cm
+[ability_hand] cycle 03 | model-believed cost 0.139 | real cost 0.126 | model-vs-real box offset 0.8 cm
+[ability_hand] cycle 04 | model-believed cost 0.112 | real cost 0.106 | model-vs-real box offset 0.3 cm
+[ability_hand] cycle 05 | model-believed cost 0.098 | real cost 0.088 | model-vs-real box offset 0.7 cm
+[ability_hand] cycle 06 | model-believed cost 0.074 | real cost 0.073 | model-vs-real box offset 0.5 cm
+[ability_hand] cycle 07 | model-believed cost 0.058 | real cost 0.055 | model-vs-real box offset 0.9 cm
+[ability_hand] cycle 08 | model-believed cost 0.045 | real cost 0.048 | model-vs-real box offset 0.6 cm
+[xhand] start: model-believed cost 0.179, real cost 0.179
+[xhand] cycle 01 | model-believed cost 0.140 | real cost 0.137 | model-vs-real box offset 0.2 cm
+[xhand] cycle 02 | model-believed cost 0.101 | real cost 0.106 | model-vs-real box offset 0.4 cm
+[xhand] cycle 03 | model-believed cost 0.097 | real cost 0.074 | model-vs-real box offset 1.6 cm
+[xhand] cycle 04 | model-believed cost 0.071 | real cost 0.072 | model-vs-real box offset 0.0 cm
+[xhand] cycle 05 | model-believed cost 0.058 | real cost 0.056 | model-vs-real box offset 0.1 cm
+[xhand] cycle 06 | model-believed cost 0.042 | real cost 0.041 | model-vs-real box offset 0.1 cm
+[xhand] cycle 07 | model-believed cost 0.033 | real cost 0.039 | model-vs-real box offset 0.5 cm
+[xhand] cycle 08 | model-believed cost 0.031 | real cost 0.039 | model-vs-real box offset 0.6 cm
+Wrote outputs/model_demo_3d.html (7.4 MB)
+
+[exited with code 0]

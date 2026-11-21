@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Generated archives, logs & local scratch artifacts
+*.log
+/dexwm_repro.zip
+/dexwm_repro/dexwm_model.zip
+/dexwm_repro/notebooks/dexwm_repro/
+/outputs/
+/.playwright-mcp/
+
+# Personal / unrelated local files
+Invoice-*.pdf
+
+# OS
+.DS_Store
+Thumbs.db
