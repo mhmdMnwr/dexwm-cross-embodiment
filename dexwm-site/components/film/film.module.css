@@ -12,7 +12,37 @@
   font-variation-settings: "wdth" 92;
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.75);
 }
+/* the intro's captions (the simulator, the task) */
+.cap {
+  position: fixed; z-index: 2; left: 50%; bottom: 12vh; transform: translateX(-50%); width: min(44rem, calc(100vw - 32px));
+  text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.8);
+  font-family: var(--font-sans), "Helvetica Neue", Arial, sans-serif;
+}
+.cap p { margin: 0; }
+.capTitle { font-weight: 500; font-size: clamp(18px, 1.8vw, 28px); letter-spacing: 0.02em; color: #eef1f5; }
+.capSub { margin-top: 8px !important; font-size: clamp(14px, 1.15vw, 18px); color: #d3dae4; }
+/* a soft shade behind the captions so they read over the bright table */
+.cap::before {
+  content: ""; position: absolute; inset: -28px -60px; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(5, 7, 10, 0.62), rgba(5, 7, 10, 0));
+}
 .fade { position: fixed; inset: 0; z-index: 3; background: #000; opacity: 1; pointer-events: none; }
+
+/* the outro film over the 3D view: same framing (sized in ScrollStory), cross-faded in on the view's last frame */
+.film {
+  position: fixed; z-index: 1; left: 0; top: 0; width: 100vw; height: 100vh; object-fit: fill;
+  opacity: 0; transition: opacity 0.6s ease; pointer-events: none; background: transparent;
+}
+/* the 3D view's vignette (postprocessing Vignette, offset 0.28, darkness 0.62), so the film reads the same */
+.filmShade {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.6s ease;
+  background: radial-gradient(ellipse farthest-corner at 50% 50%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.008) 42%,
+    rgba(0, 0, 0, 0.031) 49.5%, rgba(0, 0, 0, 0.067) 56.6%, rgba(0, 0, 0, 0.114) 63.6%, rgba(0, 0, 0, 0.173) 70.7%,
+    rgba(0, 0, 0, 0.242) 77.8%, rgba(0, 0, 0, 0.321) 84.9%, rgba(0, 0, 0, 0.41) 91.9%, rgba(0, 0, 0, 0.523) 100%);
+}
+.root[data-outro="1"] .film, .root[data-outro="1"] .filmShade { opacity: 1; }
+/* the names belong to the 3D view: they leave as the film's hands start to move */
+.root[data-outro="1"] .name { opacity: 0; transition: opacity 0.6s ease 0.45s; }
 .loading {
   position: fixed; z-index: 4; left: 50%; top: 50%; width: 120px; height: 1px; margin-left: -60px;
   background: linear-gradient(90deg, transparent, rgba(238, 241, 245, 0.8), transparent);
@@ -59,7 +89,7 @@
 .top:focus-visible { outline: 2px solid #9db6ea; outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage { transition: none; }
+  .stage, .film, .filmShade { transition: none; }
   .loading, .wheel { animation: none; }
 }
 

@@ -66,7 +66,7 @@ dexwm_repro/
 ├── scripts/build_colab_notebook.py   rebuilds the notebook and ../dexwm_repro.zip
 ├── scripts/story/               builds the earlier single-file presentation (outputs/dexwm_story.html)
 ├── scripts/site/                data for ../dexwm-site: report (build_site_data.py), film (capture_plans.py, build_film_data.py)
-├── scripts/blender/             Blender: bake the hand surface textures, build a Cycles showcase of the three hands
+├── scripts/blender/             Blender: bake the hand surface textures, Cycles showcase of the three hands, the outro film (outro.py)
 ├── checkpoints/push_box/        trained model (.pt), loss history, loss curve
 ├── data/push_box/               collected trajectories (.h5)
 ├── data/fresh_unseen/           8 extra pushes per hand (seed 777) used only to test the model

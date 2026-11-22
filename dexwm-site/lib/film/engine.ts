@@ -14,6 +14,7 @@ import type { FilmData, FilmHand, FilmRun } from "./types";
    plays by itself on load). Every frame is a pure function of t, so scrolling back rewinds.
    ========================================================================================= */
 export const SCENES = [
+  { id: "sim", dur: 12 },      // the simulator and the task: a hand pushes a box onto its goal (recorded SAPIEN run), two captions
   { id: "arrive", dur: 5 },    // the two training hands fly in, names
   { id: "touch", dur: 7 },     // they point, reach, and touch fingertips: the touch lights them up
   { id: "space", dur: 6 },     // the lab falls away into an empty 3D space
@@ -22,7 +23,7 @@ export const SCENES = [
   { id: "test", dur: 17 },     // the trained model plans: imagined futures, the best one, executed
   { id: "meet", dur: 9 },      // a new hand is introduced, then becomes points like the others
   { id: "unseen", dur: 19 },   // the same model drives the new hand to the goal
-  { id: "close", dur: 5 },     // the three hands gather and spin continuously around their vertical axes
+  { id: "close", dur: 4 },     // the three hands gather in the lab; the page then plays the outro film (rendered in Blender) from this frame
 ] as const;
 export const STARTS = SCENES.reduce<number[]>((a, s, i) => (a.push(i ? a[i - 1] + SCENES[i - 1].dur : 0), a), []);
 export const TOTAL = STARTS[STARTS.length - 1] + SCENES[SCENES.length - 1].dur;
@@ -53,8 +54,6 @@ const OPEN = [0.06, 0.06, 0.06, 0.06, 0.06];
 const RELAX: Record<"A" | "X", number[]> = { A: OPEN, X: [0.06, 0.06, 0.06, 0.06, 0.75] };
 /** Pointing: index straight, other fingers closed, thumb tucked under them. */
 const POINT: Record<"A" | "X", number[]> = { A: [0.0, 0.85, 0.85, 0.85, 0.8], X: [0.0, 0.85, 0.85, 0.85, 0.9] };
-/** Real-time angular speed (rad/s) for the final vertical-axis showcase loop (1 full turn every 9 s). */
-const CLOSE_SPIN_SPEED = (Math.PI * 2) / 9;
 
 function pose7(p: number[], out: THREE.Matrix4) {
   Q1.set(p[3], p[4], p[5], p[6]).normalize();
@@ -75,6 +74,8 @@ const look = (pos: THREE.Vector3, tgt: THREE.Vector3, fov = 30): Cam => ({ pos, 
 const orbit = (tgt: THREE.Vector3, az: number, r: number, y: number, fov = 30): Cam =>
   look(V(tgt.x + r * Math.sin(az), y, tgt.z + r * Math.cos(az)), tgt, fov);
 const CAMERAS: { blend: number; at: (o: number, f: number) => Cam }[] = [
+  // the simulator: a slow move around the table while the box is pushed onto the goal
+  { blend: 0, at: (o) => look(V(-0.36, 0.5, 0.8).lerp(V(0.16, 0.42, 0.72), o), V(0.05, 0.05, -0.03), 32) },
   { blend: 0, at: (o) => look(V(0, 0.035, lerp(0.8, 0.66, o)), V(0, 0, 0)) },
   { blend: 0, at: (o) => look(V(0, lerp(0.035, 0.02, o), lerp(0.66, 0.5, o)), V(0, 0, 0)) },
   // the pull-back keeps pace with the hands opening out (they finish at 2.6 of the scene's 6 story seconds)
@@ -84,7 +85,8 @@ const CAMERAS: { blend: number; at: (o: number, f: number) => Cam }[] = [
   { blend: 2.6, at: (o) => look(V(0.16, 0.46, 0.54).lerp(V(0.06, 0.4, 0.48), o), V(0.03, 0, -0.025), 32) },
   { blend: 2.6, at: (o) => look(V(0, 0.045, lerp(0.84, 0.76, o)), V(0, 0.01, 0)) },
   { blend: 2.4, at: (o) => look(V(-0.3, 0.55, 0.69).lerp(V(-0.2, 0.5, 0.64), o), V(0.03, 0.045, -0.03), 32) },
-  { blend: 2.8, at: (o) => look(V(0, lerp(0.07, 0.05, o), lerp(0.9, 1.0, o)), V(0, 0, 0)) },
+  // settles by 3.4 s and holds: the outro film starts on this exact view
+  { blend: 2.8, at: (_o, f) => { const s = easeInOut(clamp((f * 4) / 3.4)); return look(V(0, lerp(0.07, 0.05, s), lerp(0.9, 1.0, s)), V(0, 0, 0)); } },
 ];
 function cameraAt(i: number, tau: number): Cam {
   const f = clamp(tau / SCENES[i].dur);
@@ -552,8 +554,6 @@ export class Film {
   /** where the names sit when the three hands stand in a row (below the lowest hand) */
   private restBase = -0.15;
   /** real-time vertical-axis rotation angle (rad) for the final showcase loop */
-  private spin = 0;
-  private lastNow = -1;
 
   constructor(data: FilmData, geoms: { ability: Record<string, THREE.BufferGeometry>; xhand: Record<string, THREE.BufferGeometry>; allegro: Record<string, THREE.BufferGeometry> }, maxAniso: number,
     orm?: { ability: THREE.Texture; xhand: THREE.Texture; allegro: THREE.Texture }) {
@@ -810,12 +810,9 @@ export class Film {
   }
 
   /* ---------------------------------------------------------------------------------- frame */
-  /** t: story time (from scroll); now: wall-clock seconds, for idle motion and the final spin loop. */
+  /** t: story time (from scroll); now: wall-clock seconds, for idle motion only. */
   update(t: number, now: number, camera: THREE.PerspectiveCamera, scene3: THREE.Scene, viewH: number, dpr: number) {
     const i = sceneIndex(t), tau = t - STARTS[i];
-    const dt = this.lastNow < 0 ? 0 : clamp(now - this.lastNow, 0, 0.1);
-    this.lastNow = now;
-    if (SCENES[i].id !== "close") this.spin = 0;
     for (const r of [this.A, this.Xh, this.G]) { r.want = 0; r.melt = 0; r.fx.uScanOn.value = 0; }
     for (const g of [this.dust.A, this.dust.X, this.dust.G, this.pulses, this.pred]) g.obj.visible = false;
     this.handPts.visible = this.boxPts.visible = false;
@@ -825,12 +822,41 @@ export class Film {
     this.sweep.intensity = 0;
     this.flash.visible = this.ring.visible = false;
     this.plate.visible = this.box.visible = this.ghost.visible = this.ghostEdges.obj.visible = this.fanLines.obj.visible = this.goal.visible = this.goalPulse.visible = false;
-    let bg = 0.6, blur = 0.1, envI = 1, fade = 0, shake = 0;
+    let bg = 0.6, blur = 0.1, envI = 1, fade = 0, shake = 0, breath = 1;
     let labelY: number | null = null;
     let labelX: Record<"A" | "X" | "G", number> | null = null;
     const tags = { A: 0, X: 0, G: 0 };
+    const caps = [0, 0];   // the intro's two captions: the simulator, the task
 
     switch (SCENES[i].id) {
+      case "sim": {
+        // the simulator (SAPIEN physics): a table, a box, its goal and a robot hand, all still; a ghost of the box shows
+        // where the task wants it (the hand's motion is left for the planning scenes)
+        const r = this.runs.ability, show = ss(0.3, 1.6, tau);
+        bg = 0.06; blur = 0.6; envI = 0.85;
+        this.showGrid(0.7 * show, 1.5);
+        this.bench(show);
+        this.A.apply(this.A.playback(r, 0, this.A.a));
+        this.A.want = ss(1.0, 2.0, tau);
+        this.showStill(r.frames[0].box, r.goal, show);
+        // the box's way to the goal, drawn as its outline gliding there (twice), during the task caption
+        const g = ss(5.8, 6.4, tau) * (1 - ss(10.4, 11.0, tau));
+        if (g > 0.003) {
+          const k = easeInOut(clamp((((tau - 6.0) % 2.4) + 2.4) % 2.4 / 1.8));
+          pose7(r.frames[0].box, MA).decompose(FP0, FQ0, FS);
+          pose7(r.goal, MB).decompose(FP1, FQ1, FS);
+          this.M.compose(FP0.lerp(FP1, k), FQ0.slerp(FQ1, k), ONE);
+          for (const o of [this.ghost, this.ghostEdges.obj]) { o.matrix.copy(this.M); o.matrixWorldNeedsUpdate = true; }
+          const fadeEnds = Math.min(ss(0, 0.15, k), 1 - ss(0.9, 1, k) * 0.6);
+          this.ghostMat.opacity = 0.3 * g * fadeEnds;
+          this.ghostEdges.mat.opacity = g * fadeEnds;
+          this.ghost.visible = this.ghostEdges.obj.visible = true;
+        }
+        fade = Math.max(1 - ss(0, 0.8, tau), ss(10.9, 11.9, tau));
+        caps[0] = ss(1.2, 1.9, tau) * (1 - ss(4.9, 5.5, tau));
+        caps[1] = ss(5.6, 6.3, tau) * (1 - ss(10.5, 11.1, tau));
+        break;
+      }
       case "arrive": {
         // out of the dark, from either side, turning as they come
         const k = easeOutExpo(clamp((tau - 0.3) / 3.6));
@@ -966,7 +992,7 @@ export class Film {
         bg = lerp(0.6, 0.3, g); blur = lerp(0.1, 0.45, g);
         this.bench(ss(0.2, 1.8, tau));
         const u = this.runAt(rg, (tau - W0) * (rg.span / (W1 - W0)));
-        const pl = this.meetPlace(SCENES[6].dur, now);
+        const pl = this.meetPlace(SCENES.find((sc) => sc.id === "meet")!.dur, now);
         const from = this.G.pose(pl.c, pl.q, this.mix(OPEN, OPEN, 0), this.G.b);
         const to = this.G.playback(rg, u.frame, this.G.a);
         const travel = easeInOut(ss(0.3, 2.3, tau)), pts = 1 - ss(4.6, 5.6, tau);
@@ -983,20 +1009,19 @@ export class Film {
         break;
       }
       case "close": {
-        // the three hands gather in the lab, then spin continuously around their vertical axes in a real-time loop
+        // the three hands gather in the lab, palms to us, and hold still: the outro film starts on exactly this frame
         const rg = this.runs.allegro, k = easeInOut(ss(0, 2.8, tau));
-        const g = ss(0, 2.8, tau), fl = ss(2.4, 3.6, tau);
-        this.spin = (this.spin + dt * CLOSE_SPIN_SPEED * fl) % (Math.PI * 2);
+        const g = ss(0, 2.8, tau);
         bg = lerp(0.3, 0.6, g); blur = lerp(0.45, 0.1, g);
+        breath = 1 - ss(2.4, 3.4, tau);
         this.bench(1 - ss(0, 1.6, tau));
         if (tau < 1.6) this.showStill(rg.frames[rg.frames.length - 1].box, rg.goal, 1 - ss(0, 1.4, tau), 1);
-        const spinQ = Q2.setFromAxisAngle(Y, this.spin);
         this.G.playback(rg, rg.frames.length - 1, this.G.a);
-        this.G.pose(V(0, this.float(now, 0.5) * fl, 0), this.G.orient(Y, X, Q1).premultiply(spinQ), OPEN, this.G.b);
+        this.G.pose(V(0, 0, 0), this.G.orient(Y, X, Q1), OPEN, this.G.b);
         this.G.apply(this.G.blend(this.G.a, this.G.b, k, this.G.a));
         this.G.want = 1;
-        for (const [rig, x, ph] of [[this.A, -0.25, -1], [this.Xh, 0.25, 1]] as const) {
-          rig.apply(rig.pose(V(x, this.float(now, ph) * fl, 0), rig.orient(Y, X, Q1).premultiply(spinQ), OPEN));
+        for (const [rig, x] of [[this.A, -0.25], [this.Xh, 0.25]] as const) {
+          rig.apply(rig.pose(V(x, 0, 0), rig.orient(Y, X, Q1), OPEN));
           rig.range();
           rig.want = 1;
           rig.melt = 1 - ss(0.9, 3.0, tau);
@@ -1012,8 +1037,8 @@ export class Film {
     const c = cameraAt(i, tau);
     camera.position.copy(c.pos);
     // a camera held rather than mounted: a slow breath of a millimetre or two
-    camera.position.x += 0.0012 * Math.sin(now * 0.37) + 0.0006 * Math.sin(now * 0.91 + 1.3);
-    camera.position.y += 0.0009 * Math.sin(now * 0.29 + 0.7) + 0.0005 * Math.sin(now * 0.83 + 2.1);
+    camera.position.x += breath * (0.0012 * Math.sin(now * 0.37) + 0.0006 * Math.sin(now * 0.91 + 1.3));
+    camera.position.y += breath * (0.0009 * Math.sin(now * 0.29 + 0.7) + 0.0005 * Math.sin(now * 0.83 + 2.1));
     camera.position.x += shake;
     camera.position.y += shake * 0.6;
     camera.lookAt(c.tgt);
@@ -1031,6 +1056,7 @@ export class Film {
     scene3.environmentIntensity = envI * 1.12;   // makes up for the light the baked occlusion now takes away
     const f = dom.fade as HTMLElement | null;
     if (f) f.style.opacity = fade.toFixed(3);
+    caps.forEach((o, k) => { const el = dom[`cap-${k}`] as HTMLElement | null; if (el) el.style.opacity = o.toFixed(3); });
     // names sit on one line, just under the lowest of the named hands
     const named = [["name-ability", "A", this.A, tags.A], ["name-xhand", "X", this.Xh, tags.X], ["name-allegro", "G", this.G, tags.G]] as const;
     let base = Infinity;

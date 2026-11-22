@@ -71,8 +71,15 @@ function Lights() {
   );
 }
 
+/** Stops drawing while something covers the whole view (the outro film), and starts again when it goes. */
+function Loop({ paused }: { paused: boolean }) {
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  useEffect(() => { setFrameloop(paused ? "never" : "always"); }, [paused, setFrameloop]);
+  return null;
+}
+
 /** onLost: the browser took the GPU context away (driver reset, too many contexts); the page remounts the canvas. */
-export default function FilmCanvas({ data, onReady, onLost }: { data: FilmData; onReady: () => void; onLost: () => void }) {
+export default function FilmCanvas({ data, onReady, onLost, paused = false }: { data: FilmData; onReady: () => void; onLost: () => void; paused?: boolean }) {
   const [dpr, setDpr] = useState<number | [number, number]>([1, 1.5]);
   const [ao, setAo] = useState(true);
   return (
@@ -87,6 +94,7 @@ export default function FilmCanvas({ data, onReady, onLost }: { data: FilmData; 
         gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); onLost(); }, { once: true });
       }}
     >
+      <Loop paused={paused} />
       <PerformanceMonitor onDecline={() => { setDpr(1); setAo(false); }} onFallback={() => { setDpr(1); setAo(false); }} flipflops={3} />
       <color attach="background" args={["#05070a"]} />
       <Lights />
